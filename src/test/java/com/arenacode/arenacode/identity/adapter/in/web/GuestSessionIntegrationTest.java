@@ -30,10 +30,10 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Cobre POST /api/v1/auth/guest (sessao de convidado sem cadastro).
  *
- * <p>Nao existe, ainda, nenhum endpoint administrativo (protegido por ADMIN/MODERATOR) no MVP;
- * por isso a garantia de que o convidado nao acessa recursos administrativos e verificada aqui
- * pelas claims do token emitido (roles == ["USER"], nunca ADMIN/MODERATOR), e nao por uma chamada
- * HTTP a uma rota 403 que ainda nao existe.
+ * <p>Nao existe, ainda, nenhum endpoint administrativo (protegido por ADMIN/MODERATOR) no MVP; por
+ * isso a garantia de que o convidado nao acessa recursos administrativos e verificada aqui pelas
+ * claims do token emitido (roles == ["USER"], nunca ADMIN/MODERATOR), e nao por uma chamada HTTP a
+ * uma rota 403 que ainda nao existe.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -54,7 +54,9 @@ class GuestSessionIntegrationTest {
   @BeforeEach
   void setUp() {
     userRepository.deleteAll();
-    roleRepository.findByCode("USER").orElseGet(() -> roleRepository.save(new Role("USER", "Regular user")));
+    roleRepository
+        .findByCode("USER")
+        .orElseGet(() -> roleRepository.save(new Role("USER", "Regular user")));
   }
 
   @Test
@@ -92,16 +94,15 @@ class GuestSessionIntegrationTest {
     mockMvc
         .perform(post("/api/v1/auth/guest"))
         .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.user.displayName").value(org.hamcrest.Matchers.matchesPattern("Guest-\\d{4}")));
+        .andExpect(
+            jsonPath("$.user.displayName")
+                .value(org.hamcrest.Matchers.matchesPattern("Guest-\\d{4}")));
   }
 
   @Test
   void guestTokenContainsIsGuestClaimAndOnlyUserRole() throws Exception {
     MvcResult result =
-        mockMvc
-            .perform(post("/api/v1/auth/guest"))
-            .andExpect(status().isCreated())
-            .andReturn();
+        mockMvc.perform(post("/api/v1/auth/guest")).andExpect(status().isCreated()).andReturn();
 
     String token =
         objectMapper
@@ -118,10 +119,7 @@ class GuestSessionIntegrationTest {
   @Test
   void guestCanAccessMeEndpointWithIssuedToken() throws Exception {
     MvcResult result =
-        mockMvc
-            .perform(post("/api/v1/auth/guest"))
-            .andExpect(status().isCreated())
-            .andReturn();
+        mockMvc.perform(post("/api/v1/auth/guest")).andExpect(status().isCreated()).andReturn();
 
     String token =
         objectMapper

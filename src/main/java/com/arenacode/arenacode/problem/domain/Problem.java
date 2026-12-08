@@ -161,9 +161,6 @@ public class Problem {
     tags.remove(tag);
   }
 
-  @SuppressFBWarnings(
-      value = "EI_EXPOSE_REP",
-      justification = "Visão somente leitura; alterações passam por addTag/removeTag.")
   public Set<Tag> getTags() {
     return Collections.unmodifiableSet(tags);
   }
@@ -295,22 +292,75 @@ public class Problem {
     return value == null || value.isBlank() ? null : value;
   }
 
-  public UUID getId() { return id; }
-  public String getSlug() { return slug; }
-  public String getTitle() { return title; }
-  public String getStatement() { return statement; }
-  public String getInputSpecification() { return inputSpecification; }
-  public String getOutputSpecification() { return outputSpecification; }
-  public String getConstraintsDescription() { return constraintsDescription; }
-  public Difficulty getDifficulty() { return difficulty; }
-  public ProblemStatus getStatus() { return status; }
-  public int getTimeLimitMs() { return timeLimitMs; }
-  public int getMemoryLimitKb() { return memoryLimitKb; }
-  public UUID getCreatedBy() { return createdBy; }
-  public long getVersion() { return version; }
-  public Instant getCreatedAt() { return createdAt; }
-  public Instant getUpdatedAt() { return updatedAt; }
-  public Instant getPublishedAt() { return publishedAt; }
-  public Instant getArchivedAt() { return archivedAt; }
-  public List<TestCase> getTestCases() { return Collections.unmodifiableList(testCases); }
+  public UUID getId() {
+    return id;
+  }
+
+  public String getSlug() {
+    return slug;
+  }
+
+  public String getTitle() {
+    return title;
+  }
+
+  public String getStatement() {
+    return statement;
+  }
+
+  public String getInputSpecification() {
+    return inputSpecification;
+  }
+
+  public String getOutputSpecification() {
+    return outputSpecification;
+  }
+
+  public String getConstraintsDescription() {
+    return constraintsDescription;
+  }
+
+  public Difficulty getDifficulty() {
+    return difficulty;
+  }
+
+  public ProblemStatus getStatus() {
+    return status;
+  }
+
+  public int getTimeLimitMs() {
+    return timeLimitMs;
+  }
+
+  public int getMemoryLimitKb() {
+    return memoryLimitKb;
+  }
+
+  public UUID getCreatedBy() {
+    return createdBy;
+  }
+
+  public long getVersion() {
+    return version;
+  }
+
+  public Instant getCreatedAt() {
+    return createdAt;
+  }
+
+  public Instant getUpdatedAt() {
+    return updatedAt;
+  }
+
+  public Instant getPublishedAt() {
+    return publishedAt;
+  }
+
+  public Instant getArchivedAt() {
+    return archivedAt;
+  }
+
+  public List<TestCase> getTestCases() {
+    return Collections.unmodifiableList(testCases);
+  }
 }
