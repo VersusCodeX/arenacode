@@ -161,9 +161,6 @@ public class Problem {
     tags.remove(tag);
   }
 
-  @SuppressFBWarnings(
-      value = "EI_EXPOSE_REP",
-      justification = "Visão somente leitura; alterações passam por addTag/removeTag.")
   public Set<Tag> getTags() {
     return Collections.unmodifiableSet(tags);
   }

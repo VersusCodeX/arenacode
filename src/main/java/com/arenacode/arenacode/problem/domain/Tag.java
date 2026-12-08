@@ -1,5 +1,6 @@
 package com.arenacode.arenacode.problem.domain;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -37,6 +38,11 @@ public class Tag {
 
   protected Tag() {}
 
+  @SuppressFBWarnings(
+      value = "CT_CONSTRUCTOR_THROW",
+      justification =
+          "Entidade JPA não pode ser final; validar no construtor é intencional e o risco"
+              + " (finalizer attack) depende de finalize(), depreciado no Java (JEP 421).")
   public Tag(String name) {
     if (name == null || name.isBlank()) {
       throw new IllegalArgumentException("name must not be blank");
