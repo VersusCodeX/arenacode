@@ -75,6 +75,23 @@ docker compose up -d --build app
 docker compose logs -f app
 ```
 
+### Modo A com hot reload e debug — `docker-compose.dev.yml`
+
+Para desenvolver sem JDK local e sem reconstruir a imagem a cada mudança, use o override de desenvolvimento:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+docker compose -f docker-compose.yml -f docker-compose.dev.yml logs -f app
+```
+
+- `src/` é montado no container. Um Gradle em modo contínuo recompila a cada alteração e o Spring Boot DevTools reinicia a aplicação em poucos segundos.
+- Debug remoto (JDWP) em `localhost:5005` (porta alterável com `APP_DEBUG_PORT`). Na IDE, crie uma configuração "Remote JVM Debug" apontando para essa porta.
+- O primeiro start é mais lento (o Gradle compila dentro do container). As dependências ficam em cache no volume `gradle_cache`.
+- Alterações em `build.gradle.kts` exigem reiniciar o serviço: `docker compose -f docker-compose.yml -f docker-compose.dev.yml restart app`.
+- O DevTools é `developmentOnly`: não entra no `bootJar` nem na imagem de produção.
+
+Para voltar ao modo A normal (imagem de produção), rode `docker compose up -d --build app`.
+
 ### Modo B — aplicação no Gradle, dependências em containers
 
 Se o modo A estiver rodando, pare antes o container da aplicação para liberar a porta 8080:

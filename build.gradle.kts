@@ -40,6 +40,9 @@ dependencies {
     // Monitoring
     implementation("io.micrometer:micrometer-registry-prometheus")
 
+    // Hot reload em desenvolvimento (developmentOnly: fica fora do bootJar e da imagem de producao)
+    developmentOnly("org.springframework.boot:spring-boot-devtools")
+
     // OpenAPI / Swagger
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.3")
 
@@ -65,6 +68,13 @@ application {
 
 tasks.named<Test>("test") {
     useJUnitPlatform()
+}
+
+// Debug remoto opcional do bootRun (usado pelo docker-compose.dev.yml): BOOT_RUN_DEBUG_PORT=5005
+providers.environmentVariable("BOOT_RUN_DEBUG_PORT").orNull?.let { debugPort ->
+    tasks.named<JavaExec>("bootRun") {
+        jvmArgs("-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:$debugPort")
+    }
 }
 
 spotless {

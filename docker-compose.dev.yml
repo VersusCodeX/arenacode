@@ -1,0 +1,40 @@
+# Override de desenvolvimento: aplicacao com hot reload e debug remoto.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+#
+# - O codigo de src/ e montado no container; um Gradle em modo continuo recompila a cada
+#   alteracao e o Spring Boot DevTools reinicia a aplicacao automaticamente.
+# - Debug remoto (JDWP) exposto na porta 5005 (attach pela IDE: localhost:5005).
+# Mudancas em build.gradle.kts exigem reiniciar o servico: docker compose ... restart app
+
+services:
+  app:
+    build:
+      context: .
+      target: builder
+    image: arenacode:dev
+    working_dir: /workspace
+    environment:
+      BOOT_RUN_DEBUG_PORT: 5005
+    command:
+      - sh
+      - -c
+      - >-
+        ./gradlew classes --no-daemon -q &&
+        (./gradlew bootRun --no-daemon &) &&
+        exec ./gradlew classes --continuous --no-daemon -q
+    ports:
+      - "${APP_DEBUG_PORT:-5005}:5005"
+    volumes:
+      - ./src:/workspace/src:ro
+      - ./build.gradle.kts:/workspace/build.gradle.kts:ro
+      - ./settings.gradle.kts:/workspace/settings.gradle.kts:ro
+      - gradle_cache:/root/.gradle
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+
+volumes:
+  gradle_cache:
