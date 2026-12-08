@@ -24,6 +24,21 @@ Badge de status no topo do [README.md](../../README.md).
 3. **SpotBugs** (`./gradlew spotbugsMain`) — analise estatica de bugs.
 4. **Build JAR** (`./gradlew bootJar`) — valida que o projeto compila e gera artefato executavel.
 
+Esses passos rodam no job `build`. Se ele passar, o job `docker` executa:
+
+5. **Build da imagem** — builda o `Dockerfile` multi-stage com Buildx (sem publicar), usando cache do GitHub Actions.
+6. **SBOM** — gera o inventario de componentes da imagem em formato CycloneDX com Trivy.
+7. **Scan de vulnerabilidades** — Trivy varre a imagem (pacotes do Alpine e dependencias Java) e **falha o build** se houver vulnerabilidade `CRITICAL` ou `HIGH` com correcao disponivel (`ignore-unfixed`).
+
+Actions de terceiros (`docker/*`, `aquasecurity/trivy-action`) sao fixadas pelo SHA completo do commit, com a versao em comentario, para evitar que uma tag reescrita altere o que roda no CI. Para atualizar, resolva o SHA da nova release e confirme que o commit pertence ao branch principal do repositorio da action.
+
+### Quando o Trivy falhar
+
+1. Leia a tabela no log do passo "Scan image for vulnerabilities (Trivy)": pacote, versao instalada e versao corrigida.
+2. Dependencias Java: em geral a correcao vem de atualizar a versao do Spring Boot (patch), que gerencia Tomcat, Jackson etc.
+3. Pacotes do Alpine: a imagem ja roda `apk upgrade` no stage de runtime; um novo build costuma resolver quando o Alpine publica a correcao.
+4. Nao ignore vulnerabilidades (`.trivyignore`) sem registrar a justificativa e ter aprovacao no PR.
+
 ### Por que nao rodar `./gradlew check`?
 
 O comando `check` executa internamente `spotlessCheck`, `spotbugsMain` e `test`. Como o workflow ja roda cada um separadamente, rodar `check` duplicaria trabalho sem beneficio. A estrategia atual:
@@ -39,6 +54,7 @@ O comando `check` executa internamente `spotlessCheck`, `spotbugsMain` e `test`.
 - Cache: Gradle (habilitado via `actions/setup-java`)
 - PostgreSQL: service container `postgres:16-alpine` em `localhost:5432`
 - Gradle Wrapper: validado com `gradle/actions/wrapper-validation@v4`
+- Docker: Buildx com cache `type=gha`; Trivy na versao padrao do `trivy-action` fixado
 
 ## Banco de dados nos testes
 
@@ -51,6 +67,7 @@ Os testes de integracao usam o perfil `test`, que conecta em um PostgreSQL em `l
 | Test reports | `build/reports/tests/` | 7 dias |
 | SpotBugs report | `build/reports/spotbugs/main/` | 7 dias |
 | Gradle build report | `build/reports/` | 7 dias |
+| SBOM da imagem (CycloneDX), gerado em toda execucao do job `docker` | `sbom.cdx.json` | 30 dias |
 
 Para baixar: acesse a execucao do workflow no GitHub → secao "Artifacts".
 
@@ -72,7 +89,15 @@ Para validar antes de push (com o PostgreSQL do `docker-compose.yml` rodando, ne
 ./gradlew bootJar
 ```
 
-Ou, para rodar tudo de uma vez (porem menos visibilidade):
+Imagem e scan de vulnerabilidades (mesma versao do Trivy usada no CI):
+
+```bash
+docker build -t arenacode:local .
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.70.0 \
+  image --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 arenacode:local
+```
+
+Ou, para rodar os checks Gradle de uma vez (porem menos visibilidade):
 
 ```bash
 ./gradlew check
@@ -87,7 +112,7 @@ Ou, para rodar tudo de uma vez (porem menos visibilidade):
 
 ## Permissoes
 
-O workflow usa permissoes minimas (`contents: read`). Nao ha tokens personalizados, secrets ou permissoes de escrita.
+O workflow usa permissoes minimas (`contents: read`). Nao ha tokens personalizados, secrets ou permissoes de escrita. Por isso o resultado do Trivy aparece no log do job, e nao na aba Security do GitHub (que exigiria `security-events: write`).
 
 ## Proximos passos (fora do escopo atual)
 
