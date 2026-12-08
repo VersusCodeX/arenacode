@@ -1,4 +1,32 @@
+# Ambiente local completo do ArenaCode.
+#   cp .env.example .env && docker compose up -d
+# Os valores padrao abaixo sao apenas para desenvolvimento local; nunca use em producao.
+
 services:
+  app:
+    build: .
+    image: arenacode:local
+    container_name: arenacode-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-arenacode}
+      DATABASE_USERNAME: ${POSTGRES_USER:-arenacode}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-password}
+      JWT_SECRET: ${JWT_SECRET:-insecure-dev-only-secret-do-not-use-in-production}
+      # Redis e RabbitMQ ainda nao sao usados pela aplicacao (fases seguintes do roadmap).
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    networks:
+      - arenacode-network
+
   postgres:
     image: postgres:16-alpine
     container_name: arenacode-postgres
@@ -23,8 +51,47 @@ services:
     networks:
       - arenacode-network
 
+  redis:
+    image: redis:7-alpine
+    container_name: arenacode-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - arenacode-network
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: arenacode-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-arenacode}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-local-dev-password}
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    networks:
+      - arenacode-network
+
 volumes:
   postgres_data:
+  redis_data:
+  rabbitmq_data:
 
 networks:
   arenacode-network:
