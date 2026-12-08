@@ -1,0 +1,31 @@
+# Segredos e configuracao local
+.env
+.env.*
+!.env.example
+
+# Saidas de build e caches
+build/
+.gradle/
+bin/
+out/
+initializationError
+
+# IDEs e SO
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Controle de versao e CI
+.git/
+.github/
+
+# Arquivos que nao fazem parte da imagem
+docs/
+Task/
+*.patch
+Insomnia_collection.json
+HELP.md
+docker-compose*.yml
+Dockerfile
+.dockerignore
