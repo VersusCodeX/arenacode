@@ -41,8 +41,8 @@ public class AuthController {
   }
 
   /**
-   * Cria uma sessao de convidado (guest) para demo publica, sem exigir cadastro. Retorna 201
-   * porque um novo usuario GUEST e efetivamente criado em {@code users}.
+   * Cria uma sessao de convidado (guest) para demo publica, sem exigir cadastro. Retorna 201 porque
+   * um novo usuario GUEST e efetivamente criado em {@code users}.
    */
   @PostMapping("/api/v1/auth/guest")
   public ResponseEntity<GuestSessionResponse> createGuestSession(

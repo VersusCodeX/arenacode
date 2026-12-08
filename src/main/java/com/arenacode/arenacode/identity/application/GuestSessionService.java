@@ -25,8 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Cria sessoes de convidado (guest) para a demo publica do ArenaCode, sem exigir cadastro.
  *
  * <p><b>Nota de retencao de dados:</b> convidados sao temporarios por natureza. Esta versao nao
- * implementa exclusao automatica ou anonimizacao do registro em {@code users}; uma futura rotina
- * de limpeza deve tratar linhas com {@code is_guest = true} como candidatas a remocao/anonimizacao
+ * implementa exclusao automatica ou anonimizacao do registro em {@code users}; uma futura rotina de
+ * limpeza deve tratar linhas com {@code is_guest = true} como candidatas a remocao/anonimizacao
  * apos um periodo de inatividade.
  */
 @Service
@@ -56,8 +56,8 @@ public class GuestSessionService {
    * Cria um usuario GUEST (status GUEST, is_guest=true, sem email/senha), atribui o papel USER e
    * emite um access token JWT de curta duracao com a claim {@code isGuest=true}.
    *
-   * <p>A criacao do usuario e a atribuicao do papel ocorrem na mesma transacao: se o papel USER
-   * nao estiver semeado no banco, nada e persistido.
+   * <p>A criacao do usuario e a atribuicao do papel ocorrem na mesma transacao: se o papel USER nao
+   * estiver semeado no banco, nada e persistido.
    */
   @Transactional
   public GuestSessionResponse createGuestSession(GuestSessionRequest request) {

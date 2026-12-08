@@ -13,8 +13,7 @@ import java.util.UUID;
 
 /**
  * Tag de classificação de problemas (ex.: "grafos", "dinamica"). {@code normalizedName} garante
- * unicidade case/acento-insensível básica (lowercase) e é derivado automaticamente de {@code
- * name}.
+ * unicidade case/acento-insensível básica (lowercase) e é derivado automaticamente de {@code name}.
  */
 @Entity
 @Table(name = "tags")
