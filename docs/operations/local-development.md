@@ -38,7 +38,52 @@ cd arenacode
 cp .env.example .env
 ```
 
-3. Inicie apenas o PostgreSQL:
+3. Escolha um dos dois modos abaixo.
+
+### Modo A — ambiente completo em containers
+
+Sobe a aplicação (imagem do `Dockerfile`, perfil `dev`), PostgreSQL 16, Redis 7 e RabbitMQ 3:
+
+```bash
+docker compose up -d
+docker compose ps
+```
+
+Aguarde os quatro serviços ficarem `healthy` e valide:
+
+```bash
+curl http://localhost:8080/api/v1/health
+curl http://localhost:8080/actuator/health
+```
+
+| Serviço | Endereço local |
+|---|---|
+| Aplicação | <http://localhost:8080> |
+| PostgreSQL | `localhost:5432` |
+| Redis | `localhost:6379` |
+| RabbitMQ (AMQP) | `localhost:5672` |
+| RabbitMQ Management | <http://localhost:15672> |
+
+As portas podem ser alteradas no `.env` (`APP_PORT`, `POSTGRES_PORT`, `REDIS_PORT`, `RABBITMQ_PORT`, `RABBITMQ_MANAGEMENT_PORT`). Valores vazios usam os padrões acima. Credenciais locais padrão do PostgreSQL e do RabbitMQ: `arenacode` / `local-dev-password`, sobrescrevíveis no `.env`.
+
+Redis e RabbitMQ já ficam disponíveis no ambiente, mas a aplicação ainda não os utiliza; a integração pertence às próximas fases do roadmap.
+
+Depois de alterar o código, reconstrua a imagem da aplicação:
+
+```bash
+docker compose up -d --build app
+docker compose logs -f app
+```
+
+### Modo B — aplicação no Gradle, dependências em containers
+
+Se o modo A estiver rodando, pare antes o container da aplicação para liberar a porta 8080:
+
+```bash
+docker compose stop app
+```
+
+Inicie apenas o PostgreSQL:
 
 ```bash
 docker compose up -d postgres
@@ -68,7 +113,7 @@ Abra também o Swagger UI em <http://localhost:8080/swagger-ui.html>.
 
 ## Encerramento
 
-Pare a aplicação iniciada com `bootRun` usando `Ctrl+C`.
+Pare a aplicação iniciada com `bootRun` usando `Ctrl+C`. No modo A, a aplicação para junto com os demais containers.
 
 Para parar containers e preservar os dados:
 

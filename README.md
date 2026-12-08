@@ -26,10 +26,19 @@ Autenticação, problemas, partidas, matchmaking, ranking, submissões, julgamen
 
 Pré-requisitos: JDK 21, Docker Engine, Docker Compose e Git. IntelliJ IDEA ou VS Code são recomendados; DBeaver e Bruno/Postman são opcionais.
 
+Ambiente completo com um comando (aplicação, PostgreSQL, Redis e RabbitMQ):
+
 ```bash
 git clone git@github.com:VersusCodeX/arenacode.git
 cd arenacode
 cp .env.example .env
+docker compose up -d
+docker compose ps
+```
+
+Para desenvolver com a aplicação fora do Docker, suba só o banco e use o Gradle:
+
+```bash
 docker compose up -d postgres
 ./gradlew test
 ./gradlew bootRun
@@ -41,6 +50,7 @@ Com a aplicação em execução:
 - Actuator: <http://localhost:8080/actuator/health>
 - Swagger UI: <http://localhost:8080/swagger-ui.html>
 - OpenAPI JSON: <http://localhost:8080/v3/api-docs>
+- RabbitMQ Management: <http://localhost:15672> (credenciais do `.env`; padrão local `arenacode` / `local-dev-password`)
 
 Para encerrar:
 
