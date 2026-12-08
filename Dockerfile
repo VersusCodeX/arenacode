@@ -22,8 +22,10 @@ RUN cp build/libs/*.jar application.jar \
 FROM eclipse-temurin:21-jre-alpine AS runtime
 WORKDIR /app
 
-# Usuario nao-root dedicado.
-RUN addgroup -S arenacode && adduser -S -G arenacode -H -s /sbin/nologin arenacode
+# Atualiza pacotes do Alpine (a imagem base pode trazer versoes com CVEs ja corrigidos)
+# e cria usuario nao-root dedicado.
+RUN apk upgrade --no-cache \
+    && addgroup -S arenacode && adduser -S -G arenacode -H -s /sbin/nologin arenacode
 
 COPY --from=builder --chown=arenacode:arenacode /workspace/extracted/dependencies/ ./
 COPY --from=builder --chown=arenacode:arenacode /workspace/extracted/spring-boot-loader/ ./
