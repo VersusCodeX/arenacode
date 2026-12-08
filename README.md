@@ -36,6 +36,12 @@ docker compose up -d
 docker compose ps
 ```
 
+Para desenvolver com hot reload e debug remoto na porta 5005, sem JDK local:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+```
+
 Para desenvolver com a aplicação fora do Docker, suba só o banco e use o Gradle:
 
 ```bash
