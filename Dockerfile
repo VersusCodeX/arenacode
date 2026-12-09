@@ -5,14 +5,22 @@
 FROM eclipse-temurin:21-jdk AS builder
 WORKDIR /workspace
 
+# Retry mais tolerante ao baixar dependencias: o Maven Central responde 429 (Too Many Requests)
+# a IPs compartilhados, como os runners do GitHub Actions. O Gradle ja trata 429 como erro
+# transitorio, mas o padrao (3 tentativas, espera inicial de 1s) desiste rapido demais.
+# Aqui: 6 tentativas, espera inicial de 5s dobrando a cada falha. As propriedades precisam ir na
+# JVM do build (org.gradle.jvmargs); -D direto na linha de comando nao tem efeito. -Xmx e
+# MaxMetaspaceSize repetem os padroes do Gradle, que deixam de valer quando jvmargs e definido.
+ARG GRADLE_JVMARGS="-Xmx512m -XX:MaxMetaspaceSize=384m -Dorg.gradle.internal.repository.max.tentatives=6 -Dorg.gradle.internal.repository.initial.backoff=5000"
+
 # Wrapper e scripts de build primeiro, para reaproveitar o cache de dependencias.
 COPY gradlew settings.gradle.kts build.gradle.kts ./
 COPY gradle ./gradle
 RUN chmod +x gradlew \
-    && ./gradlew dependencies --no-daemon > /dev/null
+    && ./gradlew dependencies --no-daemon "-Dorg.gradle.jvmargs=${GRADLE_JVMARGS}" > /dev/null
 
 COPY src ./src
-RUN ./gradlew bootJar --no-daemon
+RUN ./gradlew bootJar --no-daemon "-Dorg.gradle.jvmargs=${GRADLE_JVMARGS}"
 
 # Extrai o jar em camadas do Spring Boot (dependencias mudam menos que o codigo).
 RUN cp build/libs/*.jar application.jar \
