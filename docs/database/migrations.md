@@ -102,3 +102,25 @@ modelo de dados do C4.
 - `fn_matches_sync_players_in_progress` / `matches_sync_players_in_progress` - Sincroniza `in_progress` quando o status da partida muda.
 
 **Dependências:** V1 (`fn_set_updated_at`), V2 (`users`) e V3 (`problems`).
+
+### V8__match_invitations.sql
+
+**Descrição:** Cria os convites por link para salas privadas (RF03.3).
+
+**Módulo:** match  
+**Data:** 2026-12-09
+
+**Tabelas criadas:**
+- `match_invitations` - Convite com hash SHA-256 do token, status, autor, quem aceitou, criação, expiração e aceite.
+
+**Índices criados:**
+- `match_invitations_match_id_idx` em `match_invitations(match_id)`.
+- `match_invitations_one_pending_per_match_idx` - único parcial em `match_invitations(match_id) WHERE status = 'PENDING'`.
+
+**Constraints:**
+- `match_invitations_token_hash_unique` / `match_invitations_token_hash_format_check` - Hash único, hexadecimal de 64 caracteres.
+- `match_invitations_status_check` - Valores permitidos.
+- `match_invitations_expiry_check` - `expires_at` posterior a `created_at`.
+- `match_invitations_accepted_at_check` - `accepted_at` preenchido se, e somente se, o status for `ACCEPTED`.
+
+**Dependências:** V2 (`users`) e V7 (`matches`).

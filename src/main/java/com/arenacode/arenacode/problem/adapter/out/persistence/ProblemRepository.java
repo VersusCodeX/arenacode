@@ -9,6 +9,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -25,4 +26,13 @@ public interface ProblemRepository extends JpaRepository<Problem, UUID> {
 
   Page<Problem> findByStatusAndDifficulty(
       ProblemStatus status, Difficulty difficulty, Pageable pageable);
+
+  /** Mesmo critério de {@code Problem.canBeUsedInMatch()}, aplicado no banco. */
+  @Query(
+      value =
+          "SELECT p.id FROM problems p WHERE p.status = 'PUBLISHED' AND EXISTS (SELECT 1 FROM"
+              + " test_cases t WHERE t.problem_id = p.id AND t.enabled AND t.visibility ="
+              + " 'PRIVATE') ORDER BY random() LIMIT 1",
+      nativeQuery = true)
+  Optional<UUID> findRandomPlayableProblemId();
 }

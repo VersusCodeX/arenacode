@@ -17,4 +17,7 @@ public interface MatchRepository {
   Match save(Match match);
 
   Optional<Match> findById(UUID id);
+
+  /** Indica se o usuário já é jogador de alguma partida em andamento (status não terminal). */
+  boolean isUserInMatchInProgress(UUID userId);
 }

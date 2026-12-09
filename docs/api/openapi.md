@@ -46,6 +46,50 @@ Endpoint de demonstracao de validacao de entrada.
 - `204 No Content`: Payload valido.
 - `400 Bad Request` (Problem Details): Payload invalido.
 
+## Salas 1v1 (`/api/v1/matches`)
+
+Exigem `Authorization: Bearer <token>`; usuários cadastrados e convidados (`POST /api/v1/auth/guest`) podem usar. Regras em `docs/requirements.md` (RF03).
+
+| Método e rota | Descrição | Sucesso |
+|---|---|---|
+| `POST /api/v1/matches` | Cria sala `PUBLIC` ou `PRIVATE`; o criador entra como `PLAYER_ONE`. | `201` + `Location` |
+| `GET /api/v1/matches/{id}` | Estado da sala. Sala privada só é visível aos seus jogadores. | `200` |
+| `POST /api/v1/matches/{id}/join` | Entra na sala como `PLAYER_TWO`. Sala privada exige `{"inviteToken": "..."}`. Repetir a entrada de quem já é jogador devolve a sala sem mudanças. | `200` |
+| `POST /api/v1/matches/{id}/invitations` | Revoga o convite pendente e gera outro (só jogadores de sala privada aguardando oponente). | `201` |
+
+**Criação de sala privada:**
+
+```json
+// POST /api/v1/matches  {"visibility": "PRIVATE"}
+{
+  "match": {
+    "id": "6f1c...",
+    "visibility": "PRIVATE",
+    "status": "WAITING_FOR_PLAYERS",
+    "problemId": null,
+    "durationSeconds": 1800,
+    "createdAt": "2026-12-09T12:00:00Z",
+    "startedAt": null,
+    "finishedAt": null,
+    "players": [{"userId": "a1b2...", "side": "PLAYER_ONE", "result": "PENDING"}]
+  },
+  "invitation": {"inviteToken": "Q2h...43 caracteres", "expiresAt": "2026-12-10T12:00:00Z"}
+}
+```
+
+- **Convite:** o `inviteToken` aparece só nesta resposta e na renovação; o banco guarda apenas o hash SHA-256. O frontend monta o link de convite com o id da sala e o token. Cada convite vale para uma entrada e expira em 24 horas.
+- **Problema:** é sorteado na criação entre os problemas publicados com caso de teste privado habilitado, e `problemId` só é revelado quando a sala fica `READY`. Assim, os dois jogadores recebem o mesmo problema ao mesmo tempo.
+
+**Erros:**
+
+| Código | Quando |
+|---|---|
+| `400` | `visibility` ausente ou diferente de `PUBLIC`/`PRIVATE`. |
+| `401` | Sem token ou token inválido. |
+| `404` | Sala inexistente; sala privada acessada por quem não é jogador ou com convite inválido, usado, expirado ou de outra sala. A resposta não revela se a sala existe. |
+| `409` | Sala cheia ou fora de `WAITING_FOR_PLAYERS`; usuário já está em outra partida em andamento; alteração concorrente da sala. |
+| `422` | Não há problema publicado disponível para partidas. |
+
 ## Respostas de erro (Problem Details, RFC 9457)
 
 Todos os erros da API seguem o formato `application/problem+json`, com os seguintes campos:

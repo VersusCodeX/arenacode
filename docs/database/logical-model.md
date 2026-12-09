@@ -229,3 +229,30 @@ Participação de cada usuário numa partida.
   distintos.
 - O encerramento grava status e resultado dos dois jogadores juntos (`finishWithWinner` ou
   `finishAsDraw`).
+
+### match_invitations
+
+Convites por link para salas privadas (RF03.3), criados pela `V8__match_invitations.sql`.
+
+| Coluna      | Tipo        | Restrições                                                     |
+|-------------|-------------|----------------------------------------------------------------|
+| id          | UUID        | PRIMARY KEY (gerado pelo domínio)                              |
+| match_id    | UUID        | NOT NULL, FK → matches(id), ON DELETE CASCADE                  |
+| token_hash  | VARCHAR(64) | NOT NULL, UNIQUE, CHECK hexadecimal de 64 caracteres (SHA-256) |
+| status      | VARCHAR(20) | NOT NULL, CHECK (PENDING, ACCEPTED, REVOKED, EXPIRED, DECLINED) |
+| invited_by  | UUID        | NULL, FK → users(id), ON DELETE SET NULL                       |
+| accepted_by | UUID        | NULL, FK → users(id), ON DELETE SET NULL                       |
+| created_at  | TIMESTAMPTZ | NOT NULL, DEFAULT NOW()                                        |
+| expires_at  | TIMESTAMPTZ | NOT NULL, CHECK > created_at                                   |
+| accepted_at | TIMESTAMPTZ | NULL; preenchido se, e somente se, `status = 'ACCEPTED'`       |
+
+**Índices:**
+- `match_invitations_match_id_idx` em `match_id`.
+- `match_invitations_one_pending_per_match_idx`: único parcial em `match_id` onde
+  `status = 'PENDING'`; no máximo um convite pendente por partida.
+
+**Regras de domínio (aplicadas em `MatchInvitation`):**
+- O token bruto (256 bits, Base64 URL-safe) só existe na resposta a quem gera o convite; o banco
+  guarda o hash.
+- O convite é usável enquanto `PENDING` e antes de `expires_at` (24 horas); cada convite admite uma
+  única entrada.
