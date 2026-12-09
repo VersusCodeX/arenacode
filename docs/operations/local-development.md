@@ -42,7 +42,18 @@ cp .env.example .env
 
 ### Modo A — ambiente completo em containers
 
-Sobe a aplicação (imagem do `Dockerfile`, perfil `dev`), PostgreSQL 16, Redis 7 e RabbitMQ 3:
+Sobe a aplicação (imagem do `Dockerfile`, perfil `dev`), PostgreSQL 16, Redis 7 e RabbitMQ 3.
+
+Com os scripts de start (recomendado):
+
+```bash
+./start.sh        # Linux/macOS
+start.bat         # Windows
+```
+
+Os scripts verificam se o Docker está disponível, criam o `.env` a partir do `.env.example` quando ele não existe (nunca sobrescrevem), sobem os serviços com `docker compose up -d --build --wait`, aguardam os health checks (padrão de 300 s, ajustável com a variável `WAIT_TIMEOUT`) e exibem as URLs. As migrations Flyway são aplicadas na inicialização da aplicação, que só fica saudável depois delas. Se algum serviço não ficar saudável, o script mostra o estado dos containers e as últimas linhas do log da aplicação e termina com erro.
+
+Ou manualmente:
 
 ```bash
 docker compose up -d
