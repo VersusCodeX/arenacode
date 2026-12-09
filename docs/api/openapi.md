@@ -53,7 +53,7 @@ Exigem `Authorization: Bearer <token>`; usuários cadastrados e convidados (`POS
 | Método e rota | Descrição | Sucesso |
 |---|---|---|
 | `POST /api/v1/matches` | Cria sala `PUBLIC` ou `PRIVATE`; o criador entra como `PLAYER_ONE`. | `201` + `Location` |
-| `GET /api/v1/matches/{id}` | Estado da sala. Sala privada só é visível aos seus jogadores. | `200` |
+| `GET /api/v1/matches/{id}` | Estado da sala; também é o snapshot para reconexão ao WebSocket. Sala privada só é visível aos seus jogadores. | `200` |
 | `POST /api/v1/matches/{id}/join` | Entra na sala como `PLAYER_TWO`. Sala privada exige `{"inviteToken": "..."}`. Repetir a entrada de quem já é jogador devolve a sala sem mudanças. | `200` |
 | `POST /api/v1/matches/{id}/invitations` | Revoga o convite pendente e gera outro (só jogadores de sala privada aguardando oponente). | `201` |
 | `POST /api/v1/matches/{id}/ready` | Confirma que o jogador está pronto. Com os dois prontos, a partida inicia (`ACTIVE`). Repetir a confirmação devolve a partida sem mudanças. | `200` |
@@ -74,7 +74,8 @@ Exigem `Authorization: Bearer <token>`; usuários cadastrados e convidados (`POS
     "endsAt": null,
     "finishedAt": null,
     "serverTime": "2026-12-09T12:00:00.120Z",
-    "players": [{"userId": "a1b2...", "side": "PLAYER_ONE", "ready": false, "result": "PENDING"}]
+    "lastEventSequence": 1,
+    "players": [{"userId": "a1b2...", "side": "PLAYER_ONE", "ready": false, "result": "PENDING", "testsPassed": null}]
   },
   "invitation": {"inviteToken": "Q2h...43 caracteres", "expiresAt": "2026-12-10T12:00:00Z"}
 }
@@ -90,6 +91,8 @@ Exigem `Authorization: Bearer <token>`; usuários cadastrados e convidados (`POS
 - **Fim:** quando o tempo acaba, ou na primeira solução aceita, a partida passa a `FINISHING`, aguarda as submissões pendentes e termina em `FINISHED`, com `result` de cada jogador `WIN`, `LOSS` ou `DRAW`. Um job no servidor verifica os prazos a cada poucos segundos (`app.match.scheduler.interval`, padrão 5 s), então a mudança de status pode chegar até esse intervalo depois de `endsAt`.
 - **Expiração:** sala aguardando oponente por 24 h (`app.match.waiting-timeout`) ou completa sem os dois "pronto" por 5 min (`app.match.ready-timeout`) passa a `EXPIRED`, e o convite pendente é revogado.
 - O resultado segue a regra de vitória a partir das submissões (seção abaixo). Partida sem teste aprovado termina empatada.
+- **Placar agregado:** depois do início, `players[].testsPassed` traz o melhor número de testes aprovados de cada jogador (nulo antes do início).
+- **`lastEventSequence`:** sequência do último evento da partida já refletido na resposta (veja "Tempo real").
 
 **Erros:**
 
@@ -100,6 +103,49 @@ Exigem `Authorization: Bearer <token>`; usuários cadastrados e convidados (`POS
 | `404` | Sala inexistente; sala privada acessada por quem não é jogador ou com convite inválido, usado, expirado ou de outra sala. A resposta não revela se a sala existe. |
 | `409` | Sala cheia ou fora de `WAITING_FOR_PLAYERS`; usuário já está em outra partida em andamento; alteração concorrente da sala; `ready` antes de haver oponente, depois do início da partida ou por quem não é jogador de sala pública. |
 | `422` | Não há problema publicado disponível para partidas. |
+
+## Tempo real (WebSocket)
+
+Eventos da partida ao vivo por STOMP sobre WebSocket (RF08). Na Fase 1 o broker roda dentro da API.
+
+**Conexão:**
+
+1. `POST /api/v1/auth/websocket-token` com o access token comum devolve `{"token", "expiresAt"}`. O token vale 60 s e só serve para o handshake ([authentication.md](authentication.md#token-de-handshake-websocket)).
+2. Conecte em `ws://<host>/ws?token=<token>` (`wss://` em produção). Sem token válido, ou com o access token comum, o handshake responde `401`. Origens aceitas: `app.realtime.allowed-origins`.
+3. Envie `CONNECT` e assine `/topic/matches/{matchId}`.
+
+**Quem assina:** a mesma regra do `GET /api/v1/matches/{id}`. Sala privada: só os jogadores. Sala pública: qualquer usuário autenticado, como espectador. Qualquer outro destino, assinatura negada ou frame `SEND` recebe `ERROR` (`message: Access denied`) e a conexão é encerrada. O cliente só recebe; as ações continuam pela API HTTP.
+
+**Mensagem:**
+
+```json
+{
+  "matchId": "6f1c...",
+  "sequence": 5,
+  "type": "MATCH_STARTED",
+  "occurredAt": "2026-12-09T12:01:10Z",
+  "payload": {"problemId": "b7a0...", "startedAt": "2026-12-09T12:01:10Z", "endsAt": "2026-12-09T12:31:10Z"}
+}
+```
+
+| `type` | `payload` |
+|---|---|
+| `PLAYER_JOINED` | `{"userId", "side"}`: um jogador entrou (desafio aceito). |
+| `PLAYER_READY` | `{"userId"}`: um jogador confirmou que está pronto. |
+| `MATCH_STARTED` | `{"problemId", "startedAt", "endsAt"}`: o problema é revelado e o tempo começa. |
+| `SUBMISSION_EVALUATED` | `{"userId", "verdict", "testsPassed", "testsTotal"}`: resultado agregado de uma submissão. Publicado quando o worker existir (#40). |
+| `MATCH_FINISHED` | `{"players": [{"userId", "result"}]}`: resultado final (`WIN`, `LOSS`, `DRAW`). |
+| `MATCH_EXPIRED` | `{"reason"}`: `NO_OPPONENT` ou `NOT_READY`. |
+
+Nenhuma mensagem leva código-fonte nem dados de casos de teste. O oponente e os espectadores veem só o progresso agregado; os detalhes da própria submissão ficam em `GET /api/v1/submissions/{id}`.
+
+**Sequência e reconexão:**
+
+- `sequence` começa em 1 e cresce de 1 em 1 por partida. Os eventos ficam gravados em `match_events`.
+- A entrega é feita depois do commit e não é garantida (conexão caindo, por exemplo).
+- Ao conectar ou reconectar: assine o tópico, guarde os eventos que chegarem, busque o snapshot (`GET /api/v1/matches/{id}`) e descarte os eventos com `sequence <= lastEventSequence`.
+- Se chegar um evento com `sequence` maior que a última recebida mais 1, houve lacuna: busque o snapshot de novo.
+- Heartbeat STOMP de 10 s nos dois sentidos (`app.realtime.heartbeat`).
 
 ## Submissões (`/api/v1/submissions`)
 

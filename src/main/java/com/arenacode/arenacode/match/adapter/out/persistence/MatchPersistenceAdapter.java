@@ -1,33 +1,67 @@
 package com.arenacode.arenacode.match.adapter.out.persistence;
 
+import com.arenacode.arenacode.match.application.MatchEventsRecorded;
 import com.arenacode.arenacode.match.application.MatchRepository;
 import com.arenacode.arenacode.match.domain.Match;
+import com.arenacode.arenacode.match.domain.MatchEvent;
 import com.arenacode.arenacode.match.domain.MatchPlayer;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Implementa {@link MatchRepository} com Spring Data JPA, convertendo entre domínio e JPA. */
 @Repository
 class MatchPersistenceAdapter implements MatchRepository {
 
   private final MatchJpaRepository jpaRepository;
+  private final MatchEventJpaRepository eventRepository;
+  private final ApplicationEventPublisher eventPublisher;
+  private final JsonMapper jsonMapper;
 
-  MatchPersistenceAdapter(MatchJpaRepository jpaRepository) {
+  MatchPersistenceAdapter(
+      MatchJpaRepository jpaRepository,
+      MatchEventJpaRepository eventRepository,
+      ApplicationEventPublisher eventPublisher,
+      JsonMapper jsonMapper) {
     this.jpaRepository = jpaRepository;
+    this.eventRepository = eventRepository;
+    this.eventPublisher = eventPublisher;
+    this.jsonMapper = jsonMapper;
   }
 
+  /**
+   * Grava a partida e, na mesma transação, os eventos registrados por ela. Os eventos seguem para
+   * entrega como {@link MatchEventsRecorded}, que só é processado depois do commit.
+   */
   @Override
   @Transactional
   public Match save(Match match) {
     // saveAndFlush: a versão devolvida já reflete o UPDATE, e violações de constraint (como o
     // jogador já estar em outra partida em andamento) aparecem aqui, não num flush posterior.
-    return toDomain(jpaRepository.saveAndFlush(toEntity(match)));
+    Match saved = toDomain(jpaRepository.saveAndFlush(toEntity(match)));
+    List<MatchEvent> events = match.pullPendingEvents();
+    if (!events.isEmpty()) {
+      eventRepository.saveAllAndFlush(events.stream().map(this::toEntity).toList());
+      eventPublisher.publishEvent(new MatchEventsRecorded(match.getId(), events));
+    }
+    return saved;
+  }
+
+  private MatchEventJpaEntity toEntity(MatchEvent event) {
+    return new MatchEventJpaEntity(
+        event.matchId(),
+        event.sequence(),
+        event.type(),
+        event.actorUserId(),
+        jsonMapper.writeValueAsString(event.payload()),
+        event.occurredAt());
   }
 
   @Override
@@ -92,7 +126,8 @@ class MatchPersistenceAdapter implements MatchRepository {
             match.getCreatedAt(),
             match.getStartedAt(),
             match.getFinishedAt(),
-            match.getVersion());
+            match.getVersion(),
+            match.getLastEventSequence());
     for (MatchPlayer player : match.getPlayers()) {
       entity.addPlayer(
           new MatchPlayerJpaEntity(
@@ -120,6 +155,7 @@ class MatchPersistenceAdapter implements MatchRepository {
         entity.getStartedAt(),
         entity.getFinishedAt(),
         entity.getVersion(),
+        entity.getLastEventSequence(),
         entity.getPlayers().stream()
             .map(
                 player ->

@@ -1,5 +1,6 @@
 package com.arenacode.arenacode.config;
 
+import com.arenacode.arenacode.identity.application.WebSocketTokenService;
 import com.arenacode.arenacode.identity.config.JwtConfig;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.JWKSet;
@@ -15,6 +16,12 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
@@ -44,7 +51,9 @@ public class SecurityConfiguration {
                         "/v3/api-docs",
                         "/v3/api-docs/**",
                         "/swagger-ui.html",
-                        "/swagger-ui/**")
+                        "/swagger-ui/**",
+                        // Handshake WebSocket: autenticado pelo token de handshake (issue #37).
+                        "/ws")
                     .permitAll()
                     .requestMatchers("/api/v1/me")
                     .authenticated()
@@ -78,7 +87,17 @@ public class SecurityConfiguration {
         NimbusJwtDecoder.withSecretKey(key)
             .macAlgorithm(org.springframework.security.oauth2.jose.jws.MacAlgorithm.HS256)
             .build();
-    decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(jwtConfig.issuer()));
+    // Tokens de uso específico (como o de handshake WebSocket) não valem para a API HTTP.
+    OAuth2TokenValidator<Jwt> accessTokensOnly =
+        token ->
+            token.hasClaim(WebSocketTokenService.TOKEN_USE_CLAIM)
+                ? OAuth2TokenValidatorResult.failure(
+                    new OAuth2Error(
+                        OAuth2ErrorCodes.INVALID_TOKEN, "This token is not an access token", null))
+                : OAuth2TokenValidatorResult.success();
+    decoder.setJwtValidator(
+        new DelegatingOAuth2TokenValidator<>(
+            JwtValidators.createDefaultWithIssuer(jwtConfig.issuer()), accessTokensOnly));
     return decoder;
   }
 }

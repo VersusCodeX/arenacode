@@ -8,6 +8,13 @@
 | `APP_JWT_ISSUER` | Issuer do token JWT | `arenacode.dev` | Não (padrão: arenacode.dev) |
 | `app.jwt.access-token-ttl` | TTL do access token | `15m` | Não (padrão: 15 min) |
 
+## WebSocket
+
+| Variável | Descrição | Exemplo | Obrigatório |
+|-----------|------------|---------|------------|
+| `APP_REALTIME_ALLOWED_ORIGINS` | Origens aceitas no handshake `/ws`, separadas por vírgula (padrões com `*`) | `https://app.arenacode.dev` | Não (padrão: `http://localhost:*,http://127.0.0.1:*`) |
+| `app.realtime.heartbeat` | Heartbeat STOMP nos dois sentidos | `10s` | Não (padrão: 10 s) |
+
 ## Sandbox (worker)
 
 Lidas somente pelo worker (perfil `worker`). Lista completa em [sandbox.md](sandbox.md#configuração-appsandbox).

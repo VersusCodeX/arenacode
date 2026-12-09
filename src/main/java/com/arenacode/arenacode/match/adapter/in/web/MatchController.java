@@ -2,6 +2,7 @@ package com.arenacode.arenacode.match.adapter.in.web;
 
 import com.arenacode.arenacode.match.application.MatchLifecycleService;
 import com.arenacode.arenacode.match.application.MatchRoomService;
+import com.arenacode.arenacode.match.application.MatchSnapshotService;
 import com.arenacode.arenacode.match.domain.Match;
 import com.arenacode.arenacode.match.domain.MatchVisibility;
 import jakarta.validation.Valid;
@@ -30,12 +31,17 @@ public class MatchController {
 
   private final MatchRoomService matchRoomService;
   private final MatchLifecycleService lifecycleService;
+  private final MatchSnapshotService snapshotService;
   private final Clock clock;
 
   public MatchController(
-      MatchRoomService matchRoomService, MatchLifecycleService lifecycleService, Clock clock) {
+      MatchRoomService matchRoomService,
+      MatchLifecycleService lifecycleService,
+      MatchSnapshotService snapshotService,
+      Clock clock) {
     this.matchRoomService = matchRoomService;
     this.lifecycleService = lifecycleService;
+    this.snapshotService = snapshotService;
     this.clock = clock;
   }
 
@@ -52,9 +58,11 @@ public class MatchController {
     return ResponseEntity.created(URI.create("/api/v1/matches/" + room.match().getId())).body(body);
   }
 
+  /** Estado da sala; também é o snapshot para reconexão ao WebSocket (RF08). */
   @GetMapping("/{matchId}")
   public MatchResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID matchId) {
-    return response(matchRoomService.getRoom(matchId, userId(jwt)));
+    MatchSnapshotService.MatchSnapshot snapshot = snapshotService.snapshot(matchId, userId(jwt));
+    return MatchResponse.from(snapshot.match(), clock.instant(), snapshot.testsPassed());
   }
 
   @PostMapping("/{matchId}/join")

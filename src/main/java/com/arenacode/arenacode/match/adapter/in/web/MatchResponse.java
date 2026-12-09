@@ -8,6 +8,7 @@ import com.arenacode.arenacode.match.domain.MatchVisibility;
 import com.arenacode.arenacode.match.domain.PlayerSide;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -16,6 +17,9 @@ import java.util.UUID;
  *
  * <p>Timer (RF12.2): o tempo restante é {@code endsAt - serverTime}; {@code endsAt} é nulo antes do
  * início.
+ *
+ * <p>Reconexão (RF08): {@code lastEventSequence} é a sequência do último evento da partida já
+ * refletido neste estado; eventos do WebSocket com sequência menor ou igual podem ser descartados.
  */
 public record MatchResponse(
     UUID id,
@@ -28,6 +32,7 @@ public record MatchResponse(
     Instant endsAt,
     Instant finishedAt,
     Instant serverTime,
+    long lastEventSequence,
     List<PlayerResponse> players) {
 
   public MatchResponse {
@@ -35,6 +40,13 @@ public record MatchResponse(
   }
 
   static MatchResponse from(Match match, Instant serverTime) {
+    return from(match, serverTime, Map.of());
+  }
+
+  /**
+   * @param testsPassed melhor número de testes aprovados de cada jogador (placar agregado)
+   */
+  static MatchResponse from(Match match, Instant serverTime, Map<UUID, Integer> testsPassed) {
     // O problema só aparece depois do início, para nenhum jogador lê-lo antes de o tempo correr.
     boolean problemRevealed = match.getStartedAt() != null;
     return new MatchResponse(
@@ -48,16 +60,27 @@ public record MatchResponse(
         match.endsAt().orElse(null),
         match.getFinishedAt(),
         serverTime,
-        match.getPlayers().stream().map(PlayerResponse::from).toList());
+        match.getLastEventSequence(),
+        match.getPlayers().stream()
+            .map(
+                player ->
+                    PlayerResponse.from(
+                        player,
+                        problemRevealed ? testsPassed.getOrDefault(player.getUserId(), 0) : null))
+            .toList());
   }
 
-  /** Jogador da sala. */
+  /**
+   * Jogador da sala.
+   *
+   * @param testsPassed melhor número de testes aprovados; nulo antes do início
+   */
   public record PlayerResponse(
-      UUID userId, PlayerSide side, boolean ready, MatchPlayerResult result) {
+      UUID userId, PlayerSide side, boolean ready, MatchPlayerResult result, Integer testsPassed) {
 
-    static PlayerResponse from(MatchPlayer player) {
+    static PlayerResponse from(MatchPlayer player, Integer testsPassed) {
       return new PlayerResponse(
-          player.getUserId(), player.getSide(), player.isReady(), player.getResult());
+          player.getUserId(), player.getSide(), player.isReady(), player.getResult(), testsPassed);
     }
   }
 }

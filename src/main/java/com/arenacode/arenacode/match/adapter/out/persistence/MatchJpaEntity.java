@@ -54,6 +54,9 @@ class MatchJpaEntity {
   @Column(nullable = false)
   private Long version;
 
+  @Column(name = "last_event_sequence", nullable = false)
+  private long lastEventSequence;
+
   @OneToMany(mappedBy = "match", cascade = CascadeType.ALL, orphanRemoval = true)
   @OrderBy("side ASC")
   private List<MatchPlayerJpaEntity> players = new ArrayList<>();
@@ -70,7 +73,8 @@ class MatchJpaEntity {
       Instant createdAt,
       Instant startedAt,
       Instant finishedAt,
-      Long version) {
+      Long version,
+      long lastEventSequence) {
     this.id = id;
     this.problemId = problemId;
     this.visibility = visibility;
@@ -78,6 +82,7 @@ class MatchJpaEntity {
     this.durationSeconds = durationSeconds;
     this.createdBy = createdBy;
     this.createdAt = createdAt;
+    this.lastEventSequence = lastEventSequence;
     this.startedAt = startedAt;
     this.finishedAt = finishedAt;
     this.version = version;
@@ -129,5 +134,9 @@ class MatchJpaEntity {
 
   List<MatchPlayerJpaEntity> getPlayers() {
     return List.copyOf(players);
+  }
+
+  long getLastEventSequence() {
+    return lastEventSequence;
   }
 }
