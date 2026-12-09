@@ -75,6 +75,23 @@ O sistema será desenvolvido com **Java como linguagem principal**, priorizando 
 - Oponente e espectadores recebem somente progresso agregado durante a partida; o código-fonte permanece privado.
 - O estado de uma partida deve seguir transições controladas: `WAITING_FOR_PLAYERS`, `READY`, `ACTIVE`, `FINISHING`, `FINISHED`, `CANCELLED` e `EXPIRED`.
 
+### Duração e regra de vitória
+
+- A duração padrão de uma partida é de **30 minutos**, configurável por ambiente (`app.match.default-duration`). A duração efetiva é gravada na partida quando ela passa a `ACTIVE`. O servidor é a fonte de verdade do tempo.
+- Só contam as submissões recebidas pelo servidor enquanto a partida está `ACTIVE`, ou seja, com `submitted_at` anterior ao fim da partida.
+- **Vitória por solução:** vence o jogador cuja submissão `ACCEPTED` tem o menor `submitted_at`.
+  - Quando o primeiro `ACCEPTED` é avaliado, a partida passa a `FINISHING` e deixa de aceitar submissões.
+  - Em seguida, ela aguarda que as submissões do oponente enviadas antes daquela cheguem a estado terminal, e só então passa a `FINISHED`.
+- **Fim do tempo sem `ACCEPTED`:** a partida passa a `FINISHING`, aguarda as submissões em andamento chegarem a estado terminal e passa a `FINISHED` com este resultado:
+  1. vence quem tiver mais testes aprovados na sua melhor submissão;
+  2. com o mesmo número de testes aprovados, vence quem atingiu essa contagem primeiro, pelo menor `submitted_at`;
+  3. se nenhum jogador teve teste aprovado, a partida termina **empatada**.
+- `submitted_at` idêntico nos critérios de desempate resulta em empate.
+- Submissões em `SYSTEM_ERROR` contam como zero testes aprovados.
+- O resultado de cada jogador é `WIN`, `LOSS` ou `DRAW`.
+- `EXPIRED` é reservado à sala que não chega a iniciar; uma partida iniciada que atinge o tempo limite termina em `FINISHED`.
+- A espera em `FINISHING` é finita: toda submissão chega a estado terminal pelo mecanismo de recuperação do [ADR 0006](architecture/adr/0006-phase1-async-submission-execution.md).
+
 ## RF04 — Submissão e Execução de Código
 
 | ID | Prioridade | Requisito |
@@ -363,7 +380,7 @@ O uso de JNI/C só deve ser introduzido depois de medir gargalo real com ferrame
 |---|---|
 | API REST versionada | Spring Boot, OpenAPI e endpoints sob `/api/v1` |
 | Tempo real | WebSocket com JWT no handshake, eventos ordenados e recuperação por snapshot |
-| Execução assíncrona | RabbitMQ, worker Java e transactional outbox |
+| Execução assíncrona | Fase 1: worker Java separado com fila no PostgreSQL (`FOR UPDATE SKIP LOCKED`) e aviso por Redis pub/sub ([ADR 0006](architecture/adr/0006-phase1-async-submission-execution.md)); Fase 2: RabbitMQ, worker Java e transactional outbox |
 | Isolamento de código | Containers Docker descartáveis, sem rede, com limites de CPU/memória/PID/tempo |
 | Dados relacionais | PostgreSQL com migrations Flyway, índices, joins, window functions, triggers e procedures |
 | Cache/controle temporário | Redis para rate limit, presença, locks curtos e cache de ranking |
