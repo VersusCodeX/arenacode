@@ -419,6 +419,12 @@ sequenceDiagram
     end
 ```
 
+> **Fase 1 ([ADR 0006](adr/0006-phase1-async-submission-execution.md)):** o fluxo acima é o alvo a partir da Fase 2. Na Fase 1 não há outbox nem RabbitMQ:
+>
+> - A API grava a submissão como `QUEUED` e responde `202`. O `PENDING` do diagrama corresponde a esse estado em `SubmissionStatus`.
+> - O worker, um processo separado, reivindica a submissão com `FOR UPDATE SKIP LOCKED`, executa no sandbox, grava o resultado e publica o evento no Redis pub/sub.
+> - A API repassa o evento por WebSocket e decide o encerramento da partida.
+
 ## Transações e consistência
 
 - A criação de submissão persiste `submission` e `outbox_event` na mesma transação; assim, uma submissão aceita não depende de publicar no broker antes do commit.
@@ -593,12 +599,13 @@ flowchart LR
 - Aplicação web, Java/Spring Boot modular, PostgreSQL, Redis e Docker Compose.
 - Login convidado e e-mail/senha; uma linguagem de execução (Java).
 - Sala 1v1 por convite, timer, editor Monaco, WebSocket e resultado básico.
+- Worker de submissão em processo separado, com fila no PostgreSQL e aviso por Redis pub/sub ([ADR 0006](adr/0006-phase1-async-submission-execution.md)).
 - Executor sandbox local controlado e poucos problemas próprios.
 - README, OpenAPI, diagrama C4 e vídeo curto de demonstração.
 
 ## Fase 2 — Confiabilidade
 
-- RabbitMQ, worker separado, outbox, DLQ, idempotência e reprocessamento seguro.
+- RabbitMQ, outbox, DLQ, idempotência e reprocessamento seguro, substituindo a fila no PostgreSQL da Fase 1.
 - Auditoria por triggers e procedures; transações explícitas para início/fim de partidas e rating.
 - Matchmaking automático, ranking com window functions, replay e observabilidade inicial.
 

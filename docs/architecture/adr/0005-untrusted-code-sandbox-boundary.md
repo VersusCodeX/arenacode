@@ -1,4 +1,4 @@
-git add README.md docs/architecture/adr docs/operations/local-development.md docs/demo/foundation-demo.md# ADR 0005: Fronteira de sandbox para código não confiável
+# ADR 0005: Fronteira de sandbox para código não confiável
 
 - **Status:** Accepted
 - **Data:** 2026-09-16
