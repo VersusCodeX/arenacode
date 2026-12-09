@@ -9,6 +9,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.arenacode.arenacode.match.domain.Match;
+import com.arenacode.arenacode.match.domain.MatchEventPayload;
+import com.arenacode.arenacode.match.domain.MatchEventType;
 import com.arenacode.arenacode.match.domain.MatchPlayer;
 import com.arenacode.arenacode.match.domain.MatchPlayerResult;
 import com.arenacode.arenacode.match.domain.MatchStatus;
@@ -64,13 +66,17 @@ class MatchLifecycleServiceTest {
     when(matchRepository.save(any(Match.class))).thenAnswer(call -> call.getArgument(0));
   }
 
+  private void evaluated(UUID userId, String verdict, int testsPassed, boolean accepted) {
+    service.onSubmissionEvaluated(match.getId(), userId, verdict, testsPassed, 10, accepted);
+  }
+
   private MatchPlayerResult resultOf(UUID userId) {
     return match.findPlayer(userId).map(MatchPlayer::getResult).orElseThrow();
   }
 
   @Test
   void acceptedSolutionShouldStopTheMatchAndWinOnceSettled() {
-    service.onSubmissionAccepted(match.getId());
+    evaluated(bob, "ACCEPTED", 10, true);
     assertThat(match.getStatus()).isEqualTo(MatchStatus.FINISHING);
 
     when(standingsQuery.hasPendingSubmissions(match.getId())).thenReturn(false);
@@ -88,7 +94,7 @@ class MatchLifecycleServiceTest {
 
   @Test
   void shouldWaitForPendingSubmissionsBeforeDecidingTheWinner() {
-    service.onSubmissionAccepted(match.getId());
+    evaluated(bob, "ACCEPTED", 10, true);
     when(standingsQuery.hasPendingSubmissions(match.getId())).thenReturn(true);
 
     assertThat(service.finishIfSettled(match.getId())).isFalse();
@@ -97,12 +103,44 @@ class MatchLifecycleServiceTest {
   }
 
   @Test
-  void acceptedSolutionAfterTheMatchStoppedShouldChangeNothing() {
-    service.onSubmissionAccepted(match.getId());
-    service.onSubmissionAccepted(match.getId());
+  void evaluationShouldRecordProgressWithoutStoppingTheMatch() {
+    match.pullPendingEvents();
+
+    evaluated(alice, "WRONG_ANSWER", 7, false);
+
+    assertThat(match.getStatus()).isEqualTo(MatchStatus.ACTIVE);
+    assertThat(match.pullPendingEvents())
+        .singleElement()
+        .satisfies(
+            event ->
+                assertThat(event.payload())
+                    .isEqualTo(
+                        new MatchEventPayload.SubmissionEvaluated(alice, "WRONG_ANSWER", 7, 10)));
+  }
+
+  @Test
+  void evaluationAfterTheMatchStoppedShouldOnlyRecordProgress() {
+    evaluated(bob, "ACCEPTED", 10, true);
+    match.pullPendingEvents();
+
+    evaluated(alice, "ACCEPTED", 10, true);
 
     assertThat(match.getStatus()).isEqualTo(MatchStatus.FINISHING);
-    verify(matchRepository).save(match);
+    assertThat(match.pullPendingEvents())
+        .extracting(event -> event.payload().type())
+        .containsExactly(MatchEventType.SUBMISSION_EVALUATED);
+  }
+
+  @Test
+  void evaluationOfAFinishedMatchShouldChangeNothing() {
+    match.beginFinishing();
+    match.finishAsDraw(NOW);
+    match.pullPendingEvents();
+
+    evaluated(alice, "ACCEPTED", 10, true);
+
+    assertThat(match.pullPendingEvents()).isEmpty();
+    verify(matchRepository, never()).save(any());
   }
 
   @Test

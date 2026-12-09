@@ -142,6 +142,27 @@ public final class Submission {
     evaluatedAt = now;
   }
 
+  /**
+   * Devolve à fila a submissão cuja execução falhou por infraestrutura ou cuja reivindicação
+   * expirou ({@code RUNNING} → {@code QUEUED}). Na última tentativa permitida, ela termina em
+   * {@code SYSTEM_ERROR}, para que toda submissão chegue a um estado terminal (ADR 0006).
+   */
+  public void releaseClaim(int maxAttempts, Instant now) {
+    Objects.requireNonNull(now, "now must not be null");
+    if (maxAttempts < 1) {
+      throw new IllegalArgumentException("maxAttempts must be positive");
+    }
+    if (status != SubmissionStatus.RUNNING) {
+      throw new InvalidSubmissionStateException(status, "release");
+    }
+    if (executionAttempts >= maxAttempts) {
+      failWithSystemError(now);
+      return;
+    }
+    status = SubmissionStatus.QUEUED;
+    claimedAt = null;
+  }
+
   /** Encerra sem resultado de execução, por falha de infraestrutura: → {@code SYSTEM_ERROR}. */
   public void failWithSystemError(Instant now) {
     Objects.requireNonNull(now, "now must not be null");

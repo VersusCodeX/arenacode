@@ -82,18 +82,35 @@ public class MatchLifecycleService {
   }
 
   /**
-   * Primeira solução aceita da partida: ela para de aceitar submissões e aguarda as avaliações
-   * pendentes ({@code ACTIVE} → {@code FINISHING}). Sem efeito se a partida já não está ativa. Para
-   * o aviso imediato do resultado de uma submissão (issues #40 e #41).
+   * Aviso do worker de que uma submissão da partida foi avaliada (#40): registra o evento {@code
+   * SUBMISSION_EVALUATED} enquanto a partida está {@code ACTIVE} ou {@code FINISHING} e, na
+   * primeira solução aceita, a partida para de aceitar submissões ({@code ACTIVE} → {@code
+   * FINISHING}). Em outro estado, ou se a partida não existe, não altera nada.
+   *
+   * @param verdict status terminal da submissão, como texto
+   * @param accepted a submissão resolveu o problema
    */
   @Transactional
-  public void onSubmissionAccepted(UUID matchId) {
+  public void onSubmissionEvaluated(
+      UUID matchId,
+      UUID userId,
+      String verdict,
+      int testsPassed,
+      int testsTotal,
+      boolean accepted) {
+    Instant now = clock.instant();
     matchRepository
         .findByIdForUpdate(matchId)
-        .filter(Match::isActive)
+        .filter(
+            match ->
+                match.getStatus() == MatchStatus.ACTIVE
+                    || match.getStatus() == MatchStatus.FINISHING)
         .ifPresent(
             match -> {
-              match.beginFinishing();
+              match.recordSubmissionEvaluated(userId, verdict, testsPassed, testsTotal, now);
+              if (accepted && match.isActive()) {
+                match.beginFinishing();
+              }
               matchRepository.save(match);
             });
   }

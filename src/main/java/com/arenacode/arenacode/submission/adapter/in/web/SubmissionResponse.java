@@ -1,5 +1,6 @@
 package com.arenacode.arenacode.submission.adapter.in.web;
 
+import com.arenacode.arenacode.submission.application.SubmissionService.SubmissionView;
 import com.arenacode.arenacode.submission.domain.ExecutionResult;
 import com.arenacode.arenacode.submission.domain.ProgrammingLanguage;
 import com.arenacode.arenacode.submission.domain.Submission;
@@ -20,9 +21,18 @@ public record SubmissionResponse(
     SubmissionStatus status,
     Instant submittedAt,
     Instant evaluatedAt,
-    ResultResponse result) {
+    ResultResponse result,
+    String compilerOutput) {
 
   static SubmissionResponse from(Submission submission) {
+    return from(submission, null);
+  }
+
+  static SubmissionResponse from(SubmissionView view) {
+    return from(view.submission(), view.compilerOutput());
+  }
+
+  private static SubmissionResponse from(Submission submission, String compilerOutput) {
     ExecutionResult result = submission.getResult();
     return new SubmissionResponse(
         submission.getId(),
@@ -32,7 +42,8 @@ public record SubmissionResponse(
         submission.getStatus(),
         submission.getSubmittedAt(),
         submission.getEvaluatedAt(),
-        result == null ? null : ResultResponse.from(result));
+        result == null ? null : ResultResponse.from(result),
+        compilerOutput);
   }
 
   /** Resultado agregado da execução. */

@@ -42,7 +42,7 @@ cp .env.example .env
 
 ### Modo A — ambiente completo em containers
 
-Sobe a aplicação (imagem do `Dockerfile`, perfil `dev`), PostgreSQL 16, Redis 7 e RabbitMQ 3.
+Sobe a aplicação (imagem do `Dockerfile`, perfil `dev`), o worker de execução (estágio `worker`, perfis `dev,worker`), PostgreSQL 16, Redis 7 e RabbitMQ 3.
 
 Com os scripts de start (recomendado):
 
@@ -51,16 +51,17 @@ Com os scripts de start (recomendado):
 start.bat         # Windows
 ```
 
-Os scripts verificam se o Docker está disponível, criam o `.env` a partir do `.env.example` quando ele não existe (nunca sobrescrevem), sobem os serviços com `docker compose up -d --build --wait`, aguardam os health checks (padrão de 300 s, ajustável com a variável `WAIT_TIMEOUT`) e exibem as URLs. As migrations Flyway são aplicadas na inicialização da aplicação, que só fica saudável depois delas. Se algum serviço não ficar saudável, o script mostra o estado dos containers e as últimas linhas do log da aplicação e termina com erro.
+Os scripts verificam se o Docker está disponível, criam o `.env` a partir do `.env.example` quando ele não existe (nunca sobrescrevem), constroem a imagem do sandbox (`arenacode-sandbox-java21:1`), detectam o grupo do socket do Docker para o worker (`DOCKER_GID`, só no `start.sh`), sobem os serviços com `docker compose up -d --build --wait`, aguardam os health checks (padrão de 300 s, ajustável com a variável `WAIT_TIMEOUT`) e exibem as URLs. As migrations Flyway são aplicadas na inicialização da aplicação, que só fica saudável depois delas. Se algum serviço não ficar saudável, o script mostra o estado dos containers e as últimas linhas do log da aplicação e termina com erro.
 
-Ou manualmente:
+Ou manualmente (no Linux, informe o grupo do socket do Docker para o worker):
 
 ```bash
-docker compose up -d
+docker build -t arenacode-sandbox-java21:1 sandbox/java21
+DOCKER_GID=$(stat -c %g /var/run/docker.sock) docker compose up -d
 docker compose ps
 ```
 
-Aguarde os quatro serviços ficarem `healthy` e valide:
+Aguarde os cinco serviços ficarem `healthy` e valide:
 
 ```bash
 curl http://localhost:8080/api/v1/health
@@ -77,13 +78,13 @@ curl http://localhost:8080/actuator/health
 
 As portas podem ser alteradas no `.env` (`APP_PORT`, `POSTGRES_PORT`, `REDIS_PORT`, `RABBITMQ_PORT`, `RABBITMQ_MANAGEMENT_PORT`). Valores vazios usam os padrões acima. Credenciais locais padrão do PostgreSQL e do RabbitMQ: `arenacode` / `local-dev-password`, sobrescrevíveis no `.env`.
 
-Redis e RabbitMQ já ficam disponíveis no ambiente, mas a aplicação ainda não os utiliza; a integração pertence às próximas fases do roadmap.
+O worker não publica porta: ele consome a fila de submissões no PostgreSQL, executa o código no sandbox pelo Docker do host e avisa a API pelo Redis ([sandbox.md](sandbox.md#worker-em-container)). O RabbitMQ ainda não é usado (Fase 2).
 
-Depois de alterar o código, reconstrua a imagem da aplicação:
+Depois de alterar o código, reconstrua as imagens da aplicação e do worker:
 
 ```bash
-docker compose up -d --build app
-docker compose logs -f app
+docker compose up -d --build app worker
+docker compose logs -f app worker
 ```
 
 ### Modo A com hot reload e debug — `docker-compose.dev.yml`
@@ -111,10 +112,10 @@ Se o modo A estiver rodando, pare antes o container da aplicação para liberar 
 docker compose stop app
 ```
 
-Inicie apenas o PostgreSQL:
+Inicie o PostgreSQL e o Redis (os testes de integração usam os dois):
 
 ```bash
-docker compose up -d postgres
+docker compose up -d postgres redis
 docker compose ps
 ```
 
@@ -138,6 +139,13 @@ curl http://localhost:8080/actuator/health
 ```
 
 Abra também o Swagger UI em <http://localhost:8080/swagger-ui.html>.
+
+Para avaliar submissões, rode também o worker num terceiro terminal (precisa de Docker e da imagem do sandbox):
+
+```bash
+docker build -t arenacode-sandbox-java21:1 sandbox/java21
+SPRING_PROFILES_ACTIVE=dev,worker ./gradlew bootRun
+```
 
 ## Encerramento
 

@@ -15,6 +15,33 @@
 | `APP_REALTIME_ALLOWED_ORIGINS` | Origens aceitas no handshake `/ws`, separadas por vírgula (padrões com `*`) | `https://app.arenacode.dev` | Não (padrão: `http://localhost:*,http://127.0.0.1:*`) |
 | `app.realtime.heartbeat` | Heartbeat STOMP nos dois sentidos | `10s` | Não (padrão: 10 s) |
 
+## Redis
+
+A API e o worker usam o Redis para o aviso de resultado de submissão (pub/sub, [ADR 0006](../architecture/adr/0006-phase1-async-submission-execution.md)). O health do Actuator inclui o Redis.
+
+| Variável | Descrição | Exemplo | Obrigatório |
+|-----------|------------|---------|------------|
+| `REDIS_HOST` | Host do Redis | `redis` | Não (padrão: localhost) |
+| `REDIS_PORT` | Porta do Redis | `6379` | Não (padrão: 6379) |
+| `REDIS_PASSWORD` | Senha do Redis | | Não (padrão: sem senha) |
+
+## Worker de execução
+
+O worker é o mesmo jar no perfil `worker`, combinado com o do ambiente (`SPRING_PROFILES_ACTIVE=prod,worker`). Ele não abre porta HTTP, não roda migrations e não roda a reconciliação de partidas, que ficam na API. Precisa de `DATABASE_*`, `JWT_SECRET`, `REDIS_*` e acesso ao Docker (ver [sandbox.md](sandbox.md)).
+
+| Variável | Descrição | Exemplo | Obrigatório |
+|-----------|------------|---------|------------|
+| `APP_WORKER_CONCURRENCY` | Submissões avaliadas ao mesmo tempo por processo | `2` | Não (padrão: 2) |
+| `APP_WORKER_CLAIM_TIMEOUT` | Reivindicação `RUNNING` mais antiga que isso volta à fila | `5m` | Não (padrão: 5 min) |
+| `APP_WORKER_MAX_ATTEMPTS` | Tentativas antes de `SYSTEM_ERROR` | `3` | Não (padrão: 3) |
+| `app.worker.poll-interval` | Espera depois de achar a fila vazia | `1s` | Não (padrão: 1 s) |
+| `app.worker.recovery-interval` / `recovery-batch-size` | Busca por reivindicações expiradas | `30s` / `50` | Não |
+| `app.worker.heartbeat-file` / `heartbeat-interval` | Arquivo tocado periodicamente, lido pelo healthcheck do container | `/tmp/arenacode-worker.alive` / `10s` | Não |
+| `app.worker.shutdown-timeout` | Espera pelas avaliações em andamento ao encerrar | `30s` | Não (padrão: 30 s) |
+| `app.worker.enabled` | Liga os laços de consumo (desligado no perfil de testes) | `true` | Não (padrão: true) |
+
+O `claim-timeout` precisa ser maior que a avaliação mais longa possível (compilação mais todos os casos no limite de tempo); senão uma submissão ainda em avaliação volta à fila e é avaliada de novo.
+
 ## Sandbox (worker)
 
 Lidas somente pelo worker (perfil `worker`). Lista completa em [sandbox.md](sandbox.md#configuração-appsandbox).

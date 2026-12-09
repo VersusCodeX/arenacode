@@ -86,13 +86,19 @@ public class SubmissionService {
     }
   }
 
-  /** Estado e resultado da submissão, somente para o dono. */
+  /**
+   * Estado e resultado da submissão, somente para o dono, com a saída do compilador quando a
+   * avaliação a produziu.
+   */
   @Transactional(readOnly = true)
-  public Submission getSubmission(UUID submissionId, UUID userId) {
-    return submissionRepository
-        .findById(submissionId)
-        .filter(submission -> submission.isOwnedBy(userId))
-        .orElseThrow(() -> new ResourceNotFoundException(SUBMISSION, submissionId.toString()));
+  public SubmissionView getSubmission(UUID submissionId, UUID userId) {
+    Submission submission =
+        submissionRepository
+            .findById(submissionId)
+            .filter(found -> found.isOwnedBy(userId))
+            .orElseThrow(() -> new ResourceNotFoundException(SUBMISSION, submissionId.toString()));
+    return new SubmissionView(
+        submission, submissionRepository.findCompilerOutput(submissionId).orElse(null));
   }
 
   private static void ensureLanguageSupported(ProgrammingLanguage language) {
@@ -162,4 +168,12 @@ public class SubmissionService {
    * devolveu uma existente).
    */
   public record SubmissionReceipt(Submission submission, boolean created) {}
+
+  /**
+   * Submissão vista pelo dono.
+   *
+   * @param compilerOutput saída do compilador, truncada; {@code null} antes da avaliação ou quando
+   *     o compilador não escreveu nada
+   */
+  public record SubmissionView(Submission submission, String compilerOutput) {}
 }

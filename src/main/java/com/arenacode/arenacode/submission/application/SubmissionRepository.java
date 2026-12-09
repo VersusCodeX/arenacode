@@ -28,6 +28,9 @@ public interface SubmissionRepository {
   /** Indica se a partida tem submissão {@code ACCEPTED}. */
   boolean hasAccepted(UUID matchId);
 
+  /** Saída do compilador gravada com o resultado; vazia quando não houve saída. */
+  Optional<String> findCompilerOutput(UUID submissionId);
+
   /** Desempenho por jogador, só com submissões recebidas antes de {@code cutoff}. */
   List<SubmissionStanding> standings(UUID matchId, Instant cutoff);
 }

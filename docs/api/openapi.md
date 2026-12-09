@@ -133,7 +133,7 @@ Eventos da partida ao vivo por STOMP sobre WebSocket (RF08). Na Fase 1 o broker 
 | `PLAYER_JOINED` | `{"userId", "side"}`: um jogador entrou (desafio aceito). |
 | `PLAYER_READY` | `{"userId"}`: um jogador confirmou que está pronto. |
 | `MATCH_STARTED` | `{"problemId", "startedAt", "endsAt"}`: o problema é revelado e o tempo começa. |
-| `SUBMISSION_EVALUATED` | `{"userId", "verdict", "testsPassed", "testsTotal"}`: resultado agregado de uma submissão. Publicado quando o worker existir (#40). |
+| `SUBMISSION_EVALUATED` | `{"userId", "verdict", "testsPassed", "testsTotal"}`: resultado agregado de uma submissão avaliada pelo worker. `verdict` é o status terminal; em `SYSTEM_ERROR`, `testsPassed` e `testsTotal` são `0`. Chega enquanto a partida está `ACTIVE` ou `FINISHING`. |
 | `MATCH_FINISHED` | `{"players": [{"userId", "result"}]}`: resultado final (`WIN`, `LOSS`, `DRAW`). |
 | `MATCH_EXPIRED` | `{"reason"}`: `NO_OPPONENT` ou `NOT_READY`. |
 
@@ -168,11 +168,12 @@ Exigem `Authorization: Bearer <token>`. A avaliação é assíncrona: a API grav
   "status": "QUEUED",
   "submittedAt": "2026-12-09T12:05:00Z",
   "evaluatedAt": null,
-  "result": null
+  "result": null,
+  "compilerOutput": null
 }
 ```
 
-Depois de avaliada, `status` passa ao veredito e `result` traz `{"verdict", "testsPassed", "testsTotal", "executionMs", "memoryKb"}`. A resposta nunca inclui o código-fonte nem dados de casos de teste privados.
+Depois de avaliada, `status` passa ao veredito e `result` traz `{"verdict", "testsPassed", "testsTotal", "executionMs", "memoryKb"}`. `compilerOutput` traz a saída do compilador (até 64 KiB), só em `GET /api/v1/submissions/{id}`, só para o dono e só quando o compilador escreveu algo, como em `COMPILATION_ERROR`. A resposta nunca inclui o código-fonte nem dados de casos de teste privados.
 
 - **Quem pode enviar:** jogadores da partida `ACTIVE`, antes de `endsAt`. O problema é o da partida.
 - **Código Java:** uma classe `Main` no pacote padrão, com `public static void main(String[] args)`, lendo de `System.in` e escrevendo em `System.out`. Sem ela, a submissão termina em `COMPILATION_ERROR`. Limites e veredictos em [sandbox.md](../operations/sandbox.md).
@@ -180,6 +181,8 @@ Depois de avaliada, `status` passa ao veredito e `result` traz `{"verdict", "tes
 - **Limites** (`app.submission.*`): código de até 64 KiB (`max-source-size`) e intervalo mínimo de 5 s entre envios do mesmo jogador na partida (`min-interval`).
 - **Idempotência (RF04.7):** `Idempotency-Key` tem de 1 a 100 caracteres ASCII visíveis. A mesma chave do mesmo usuário devolve a submissão já criada, com `200`, sem criar outra.
 - **Estados:** `QUEUED` → `RUNNING` → `ACCEPTED`, `WRONG_ANSWER`, `COMPILATION_ERROR`, `RUNTIME_ERROR`, `TIME_LIMIT_EXCEEDED`, `MEMORY_LIMIT_EXCEEDED`, `OUTPUT_LIMIT_EXCEEDED` ou `SYSTEM_ERROR`. Estado terminal não muda.
+- **Avaliação:** o worker avalia na ordem de envio. Se a avaliação falha por infraestrutura (sandbox indisponível, por exemplo), a submissão volta a `QUEUED` e é tentada de novo; depois de 3 tentativas (`app.worker.max-attempts`) termina em `SYSTEM_ERROR`, que conta como zero testes aprovados.
+- **Na partida:** a primeira submissão `ACCEPTED` encerra o envio de novas submissões (`ACTIVE` → `FINISHING`); a partida termina quando as pendentes forem avaliadas. Cada resultado vira um evento `SUBMISSION_EVALUATED` no WebSocket.
 
 **Erros:**
 
