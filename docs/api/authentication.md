@@ -122,6 +122,23 @@ emitido por `POST /api/v1/auth/guest`.
 - `isGuest`: `true` apenas em tokens emitidos por `POST /api/v1/auth/guest`; ausente/`false` em
   tokens de login normal.
 
+## Token de handshake WebSocket
+
+### POST /api/v1/auth/websocket-token
+
+Exige o access token (`Authorization: Bearer <token>`), inclusive de convidado. Devolve um token
+para conectar ao WebSocket (`/ws?token=...`, veja [openapi.md](openapi.md#tempo-real-websocket)).
+
+**Response 200:**
+```json
+{"token": "eyJ...", "expiresAt": "2026-12-09T12:01:00Z"}
+```
+
+- Vale 60 segundos e só para o handshake: tem o claim `token_use: "websocket"`.
+- A API HTTP recusa tokens com `token_use` (`401`), e o handshake recusa o access token comum.
+  Assim o access token nunca vai para uma URL, e um token de handshake vazado num log perde a
+  validade em 1 minuto.
+
 ## Segurança
 
 - Token expira em 15 minutos (login normal) ou 2 horas (sessão de convidado).

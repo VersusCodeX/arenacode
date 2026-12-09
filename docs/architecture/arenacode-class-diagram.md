@@ -1605,6 +1605,9 @@ classDiagram
 - Eventos possuem `sequenceNumber`; o cliente usa essa sequência para detectar lacunas e buscar `MatchSnapshot` pela API após reconexão.
 - `ShardRouter` aplica consistent hashing em `matchId`; a camada de presença fica no Redis com TTL para não depender de memória local de um único pod.
 
+
+> **Fase 1 (#37):** o WebSocket roda dentro da API, com o broker simples do Spring, em `match.adapter.in.websocket`; não há `ShardRouter`, presença nem `WebSocketSession` persistida. O handshake usa o token de `WebSocketTokenService` (o `issueWebSocketToken` acima, sem `matchId`: a autorização é feita no `SUBSCRIBE`). `MatchEventType` tem só `PLAYER_JOINED`, `PLAYER_READY`, `MATCH_STARTED`, `SUBMISSION_EVALUATED`, `MATCH_FINISHED` e `MATCH_EXPIRED`; `PLAYER_READY` e `MATCH_EXPIRED` foram acrescentados para a confirmação de "pronto" e a expiração de salas. `MatchSnapshot` é a própria resposta de `GET /api/v1/matches/{id}`, com `lastEventSequence` e `testsPassed` por jogador.
+
 ---
 
 # Persistência: Repositórios e Specifications

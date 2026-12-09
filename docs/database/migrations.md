@@ -173,3 +173,25 @@ modelo de dados do C4.
 - `fn_submissions_terminal_status_immutable` / `submissions_terminal_status_immutable` - Estado terminal não muda.
 
 **Dependências:** V2 (`users`), V3 (`problems`) e V7 (`matches`).
+
+## V11__match_events.sql
+
+**Descrição:** Eventos da partida com sequência monotônica por partida, entregues por WebSocket (RF08, issue #37).
+
+**Data:** 2026-12-09
+
+**Tabelas criadas:**
+- `match_events` - Tipo, ator, conteúdo (JSONB) e momento de cada evento, com sequência por partida.
+
+**Colunas adicionadas:**
+- `matches.last_event_sequence` - Sequência do último evento da partida (padrão 0).
+
+**Constraints:**
+- `matches_last_event_sequence_check` - Sequência não negativa.
+- `match_events_match_sequence_unique` - Sequência única por partida.
+- `match_events_sequence_check`, `match_events_type_check`, `match_events_payload_object_check` - Valores permitidos.
+
+**Funções e triggers:**
+- `fn_match_events_immutable` / `match_events_immutable` - Eventos não mudam.
+
+**Dependências:** V2 (`users`) e V7 (`matches`).

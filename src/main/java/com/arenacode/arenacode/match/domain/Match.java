@@ -17,7 +17,9 @@ import java.util.UUID;
  *   <li>no máximo dois jogadores, com usuários e lados distintos;
  *   <li>a partida fica {@code READY} quando o segundo jogador entra e inicia quando os dois
  *       confirmam que estão prontos;
- *   <li>transições seguem {@link MatchStatus#canTransitionTo(MatchStatus)}.
+ *   <li>transições seguem {@link MatchStatus#canTransitionTo(MatchStatus)};
+ *   <li>cada mudança que interessa aos clientes registra um {@link MatchEvent} com a próxima
+ *       sequência da partida (RF08).
  * </ul>
  *
  * <p>A regra de um jogador por partida em andamento depende de outras partidas e é garantida no
@@ -41,6 +43,8 @@ public final class Match {
   private MatchStatus status;
   private Instant startedAt;
   private Instant finishedAt;
+  private long lastEventSequence;
+  private final List<MatchEvent> pendingEvents = new ArrayList<>();
 
   private Match(
       UUID id,
@@ -53,7 +57,11 @@ public final class Match {
       Instant startedAt,
       Instant finishedAt,
       Long version,
+      long lastEventSequence,
       List<MatchPlayer> players) {
+    if (lastEventSequence < 0) {
+      throw new IllegalArgumentException("lastEventSequence must not be negative");
+    }
     this.id = Objects.requireNonNull(id, "id must not be null");
     this.problemId = Objects.requireNonNull(problemId, "problemId must not be null");
     this.visibility = Objects.requireNonNull(visibility, "visibility must not be null");
@@ -64,6 +72,7 @@ public final class Match {
     this.startedAt = startedAt;
     this.finishedAt = finishedAt;
     this.version = version;
+    this.lastEventSequence = lastEventSequence;
     this.players = new ArrayList<>(Objects.requireNonNull(players, "players must not be null"));
   }
 
@@ -81,6 +90,7 @@ public final class Match {
         null,
         null,
         null,
+        0,
         List.of());
   }
 
@@ -96,6 +106,7 @@ public final class Match {
       Instant startedAt,
       Instant finishedAt,
       Long version,
+      long lastEventSequence,
       List<MatchPlayer> players) {
     if (players.size() > MAX_PLAYERS) {
       throw new IllegalArgumentException("A match has at most " + MAX_PLAYERS + " players");
@@ -111,6 +122,7 @@ public final class Match {
         startedAt,
         finishedAt,
         version,
+        lastEventSequence,
         players);
   }
 
@@ -136,6 +148,7 @@ public final class Match {
     if (players.size() == MAX_PLAYERS) {
       transitionTo(MatchStatus.READY);
     }
+    record(new MatchEventPayload.PlayerJoined(userId, side), userId, now);
     return player;
   }
 
@@ -151,7 +164,10 @@ public final class Match {
     if (status != MatchStatus.READY) {
       throw new IllegalStateException("Match is not waiting for players to be ready: " + status);
     }
-    player.markReady(now);
+    if (!player.isReady()) {
+      player.markReady(now);
+      record(new MatchEventPayload.PlayerReady(userId), userId, now);
+    }
     if (players.stream().allMatch(MatchPlayer::isReady)) {
       start(now);
     }
@@ -166,6 +182,7 @@ public final class Match {
     }
     transitionTo(MatchStatus.ACTIVE);
     startedAt = now;
+    record(new MatchEventPayload.MatchStarted(problemId, now, now.plus(duration)), null, now);
   }
 
   /**
@@ -197,12 +214,14 @@ public final class Match {
       player.assignResult(
           player.getUserId().equals(winnerUserId) ? MatchPlayerResult.WIN : MatchPlayerResult.LOSS);
     }
+    recordFinished(now);
   }
 
   /** Encerra empatada: {@code FINISHING} → {@code FINISHED}. */
   public void finishAsDraw(Instant now) {
     finish(now);
     players.forEach(player -> player.assignResult(MatchPlayerResult.DRAW));
+    recordFinished(now);
   }
 
   /** Cancela a partida; permitido antes do início ou durante a partida. */
@@ -215,8 +234,38 @@ public final class Match {
   /** Expira a sala que não chegou a iniciar. */
   public void expire(Instant now) {
     Objects.requireNonNull(now, "now must not be null");
+    MatchEventPayload.MatchExpired.Reason reason =
+        status == MatchStatus.WAITING_FOR_PLAYERS
+            ? MatchEventPayload.MatchExpired.Reason.NO_OPPONENT
+            : MatchEventPayload.MatchExpired.Reason.NOT_READY;
     transitionTo(MatchStatus.EXPIRED);
     finishedAt = now;
+    record(new MatchEventPayload.MatchExpired(reason), null, now);
+  }
+
+  /**
+   * Registra o resultado agregado de uma submissão de um jogador (issue #40). Não muda o estado da
+   * partida.
+   */
+  public void recordSubmissionEvaluated(
+      UUID userId, String verdict, int testsPassed, int testsTotal, Instant now) {
+    if (!hasPlayer(userId)) {
+      throw new IllegalArgumentException("User is not a player of this match");
+    }
+    record(
+        new MatchEventPayload.SubmissionEvaluated(userId, verdict, testsPassed, testsTotal),
+        userId,
+        now);
+  }
+
+  /**
+   * Devolve os eventos registrados desde a última gravação e os esquece; quem chama é o adapter de
+   * persistência, que os grava na mesma transação da partida.
+   */
+  public List<MatchEvent> pullPendingEvents() {
+    List<MatchEvent> events = List.copyOf(pendingEvents);
+    pendingEvents.clear();
+    return events;
   }
 
   public boolean isJoinable() {
@@ -274,6 +323,25 @@ public final class Match {
           fullSince().filter(since -> !now.isBefore(since.plus(readyTimeout))).isPresent();
       default -> false;
     };
+  }
+
+  private void record(MatchEventPayload payload, UUID actorUserId, Instant now) {
+    Objects.requireNonNull(now, "now must not be null");
+    lastEventSequence++;
+    pendingEvents.add(new MatchEvent(id, lastEventSequence, actorUserId, now, payload));
+  }
+
+  private void recordFinished(Instant now) {
+    record(
+        new MatchEventPayload.MatchFinished(
+            players.stream()
+                .map(
+                    player ->
+                        new MatchEventPayload.MatchFinished.PlayerOutcome(
+                            player.getUserId(), player.getResult()))
+                .toList()),
+        null,
+        now);
   }
 
   private void finish(Instant now) {
@@ -348,6 +416,11 @@ public final class Match {
   /** Versão para locking otimista; {@code null} enquanto a partida não foi persistida. */
   public Long getVersion() {
     return version;
+  }
+
+  /** Sequência do último evento registrado; {@code 0} quando ainda não houve evento. */
+  public long getLastEventSequence() {
+    return lastEventSequence;
   }
 
   public List<MatchPlayer> getPlayers() {

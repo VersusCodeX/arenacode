@@ -184,6 +184,7 @@ Partidas 1v1 e seu ciclo de vida (RF03).
 | started_at       | TIMESTAMPTZ | NULL; obrigatório em ACTIVE, FINISHING e FINISHED                 |
 | finished_at      | TIMESTAMPTZ | NULL; preenchido se, e somente se, o status for terminal          |
 | version          | BIGINT      | NOT NULL, DEFAULT 0 (locking otimista)                            |
+| last_event_sequence | BIGINT   | NOT NULL, DEFAULT 0, CHECK >= 0; sequência do último evento (V11) |
 
 **Constraints adicionais:**
 - `matches_expired_not_started_check`: `EXPIRED` é reservado a sala que não chegou a iniciar
@@ -260,6 +261,32 @@ Convites por link para salas privadas (RF03.3), criados pela `V8__match_invitati
   guarda o hash.
 - O convite é usável enquanto `PENDING` e antes de `expires_at` (24 horas); cada convite admite uma
   única entrada.
+
+### match_events
+
+Eventos da partida entregues por WebSocket (RF08), criados pela `V11__match_events.sql`.
+
+| Coluna          | Tipo        | Restrições                                                     |
+|-----------------|-------------|----------------------------------------------------------------|
+| id              | UUID        | PRIMARY KEY                                                    |
+| match_id        | UUID        | NOT NULL, FK → matches(id), ON DELETE CASCADE                  |
+| sequence_number | BIGINT      | NOT NULL, CHECK >= 1                                           |
+| type            | VARCHAR(40) | NOT NULL, CHECK (PLAYER_JOINED, PLAYER_READY, MATCH_STARTED, SUBMISSION_EVALUATED, MATCH_FINISHED, MATCH_EXPIRED) |
+| actor_user_id   | UUID        | NULL, FK → users(id), ON DELETE SET NULL; nulo quando o evento é do sistema |
+| payload         | JSONB       | NOT NULL, CHECK objeto JSON; nunca contém código-fonte nem casos de teste |
+| occurred_at     | TIMESTAMPTZ | NOT NULL                                                       |
+
+**Constraints e triggers:**
+- `match_events_match_sequence_unique` em `(match_id, sequence_number)`: sequência única por
+  partida (também serve de índice para ler os eventos em ordem).
+- `fn_match_events_immutable` / `match_events_immutable`: eventos não mudam; só saem junto com a
+  partida.
+
+**Regras de domínio (aplicadas em `Match`):**
+- Cada mudança que interessa aos clientes registra um `MatchEvent` com
+  `last_event_sequence + 1`. A partida e os eventos são gravados na mesma transação, sob o
+  `FOR UPDATE` da partida ou a sua versão otimista, então a sequência não se repete.
+- Os eventos são entregues no tópico `/topic/matches/{id}` só depois do commit.
 
 ## Submission Module
 

@@ -44,6 +44,10 @@ app:
   submission:
     max-source-size: ${APP_SUBMISSION_MAX_SOURCE_SIZE:64KB}
     min-interval: ${APP_SUBMISSION_MIN_INTERVAL:5s}
+  # WebSocket (RF08, #37): origens aceitas no handshake (o frontend) e heartbeat STOMP.
+  realtime:
+    allowed-origins: ${APP_REALTIME_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*}
+    heartbeat: 10s
   # Sandbox de execucao (ADR 0005, #39). Lido somente pelo worker (perfil worker); a API nao fala
   # com o Docker. Demais limites tem padrao em SandboxProperties (docs/operations/sandbox.md).
   sandbox:
