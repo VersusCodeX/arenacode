@@ -125,17 +125,15 @@ class MatchRoomIntegrationTest {
   }
 
   @Test
-  void secondPlayerShouldJoinPublicRoomAndBothSeeTheSameProblem() throws Exception {
+  void secondPlayerShouldJoinPublicRoomWithoutSeeingTheProblemYet() throws Exception {
     String matchId = created(alice, "PUBLIC").at("/match/id").asText();
 
     join(bob, matchId, null)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("READY"))
-        .andExpect(jsonPath("$.players[1].side").value("PLAYER_TWO"));
-
-    String aliceProblem = json(getRoom(alice, matchId)).get("problemId").asText();
-    String bobProblem = json(getRoom(bob, matchId)).get("problemId").asText();
-    assertThat(aliceProblem).isNotBlank().isNotEqualTo("null").isEqualTo(bobProblem);
+        .andExpect(jsonPath("$.players[1].side").value("PLAYER_TWO"))
+        .andExpect(jsonPath("$.players[1].ready").value(false))
+        .andExpect(jsonPath("$.problemId").isEmpty());
   }
 
   @Test

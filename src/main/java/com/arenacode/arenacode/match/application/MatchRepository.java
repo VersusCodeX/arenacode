@@ -1,6 +1,8 @@
 package com.arenacode.arenacode.match.application;
 
 import com.arenacode.arenacode.match.domain.Match;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,6 +19,21 @@ public interface MatchRepository {
   Match save(Match match);
 
   Optional<Match> findById(UUID id);
+
+  /**
+   * Carrega a partida com trava de escrita na linha até o fim da transação corrente, que é
+   * obrigatória. Serializa as decisões de ciclo de vida da mesma partida (ADR 0006).
+   */
+  Optional<Match> findByIdForUpdate(UUID id);
+
+  /** Salas não iniciadas que passaram do prazo: aguardando oponente ou aguardando "pronto". */
+  List<UUID> findIdsToExpire(Instant waitingCreatedBefore, Instant fullBefore, int limit);
+
+  /** Partidas {@code ACTIVE} cujo tempo acabou até {@code now}. */
+  List<UUID> findActiveIdsEndedBy(Instant now, int limit);
+
+  /** Partidas em {@code FINISHING}, aguardando o resultado final. */
+  List<UUID> findFinishingIds(int limit);
 
   /** Indica se o usuário já é jogador de alguma partida em andamento (status não terminal). */
   boolean isUserInMatchInProgress(UUID userId);

@@ -31,6 +31,15 @@ app:
     secret: ${JWT_SECRET:insecure-dev-only-secret-do-not-use-in-production}
     issuer: ${APP_JWT_ISSUER:arenacode.dev}
     access-token-ttl: 15m
+  # Partidas (RF03). Valores padrao; sobrescreva por variavel de ambiente quando necessario.
+  match:
+    default-duration: ${APP_MATCH_DEFAULT_DURATION:30m}
+    waiting-timeout: ${APP_MATCH_WAITING_TIMEOUT:24h}
+    ready-timeout: ${APP_MATCH_READY_TIMEOUT:5m}
+    scheduler:
+      enabled: true
+      interval: 5s
+      batch-size: 100
 
 management:
   endpoints:

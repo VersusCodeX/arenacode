@@ -1,0 +1,179 @@
+package com.arenacode.arenacode.match.application;
+
+import com.arenacode.arenacode.match.domain.Match;
+import com.arenacode.arenacode.match.domain.MatchOutcome;
+import com.arenacode.arenacode.match.domain.MatchPlayer;
+import com.arenacode.arenacode.match.domain.MatchStatus;
+import com.arenacode.arenacode.match.domain.MatchVisibility;
+import com.arenacode.arenacode.match.domain.PlayerStanding;
+import com.arenacode.arenacode.platform.exception.ConflictException;
+import com.arenacode.arenacode.platform.exception.ResourceNotFoundException;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Ciclo de vida da partida (RF03, issue #36): início com o "pronto" dos dois jogadores, fim do
+ * tempo, vencedor e expiração de salas que não iniciaram. O servidor é a fonte de verdade.
+ *
+ * <p>Toda decisão trava a linha da partida ({@link MatchRepository#findByIdForUpdate}), de modo que
+ * o fim do tempo, a primeira solução aceita e o encerramento não se cruzam (ADR 0006). Cada método
+ * roda na sua transação: o resultado e o status final são gravados juntos.
+ */
+@Service
+public class MatchLifecycleService {
+
+  private static final String MATCH = "Match";
+
+  private final MatchRepository matchRepository;
+  private final MatchInvitationRepository invitationRepository;
+  private final MatchStandingsQuery standingsQuery;
+  private final MatchProperties properties;
+  private final Clock clock;
+
+  public MatchLifecycleService(
+      MatchRepository matchRepository,
+      MatchInvitationRepository invitationRepository,
+      MatchStandingsQuery standingsQuery,
+      MatchProperties properties,
+      Clock clock) {
+    this.matchRepository = matchRepository;
+    this.invitationRepository = invitationRepository;
+    this.standingsQuery = standingsQuery;
+    this.properties = properties;
+    this.clock = clock;
+  }
+
+  /**
+   * Confirma que o jogador está pronto; quando os dois confirmam, a partida inicia. Repetir a
+   * confirmação com a partida {@code READY} ou {@code ACTIVE} devolve a partida sem alterar nada.
+   */
+  @Transactional
+  public Match confirmReady(UUID matchId, UUID userId) {
+    Instant now = clock.instant();
+    Match match = matchRepository.findByIdForUpdate(matchId).orElseThrow(() -> notFound(matchId));
+    Optional<MatchPlayer> player = match.findPlayer(userId);
+    if (player.isEmpty()) {
+      if (match.getVisibility() == MatchVisibility.PRIVATE) {
+        throw notFound(matchId);
+      }
+      throw new ConflictException("Only players of this match can confirm they are ready");
+    }
+
+    MatchStatus status = match.getStatus();
+    if (player.get().isReady() && (status == MatchStatus.READY || status == MatchStatus.ACTIVE)) {
+      return match;
+    }
+    if (status == MatchStatus.WAITING_FOR_PLAYERS) {
+      throw new ConflictException("Match is still waiting for an opponent");
+    }
+    if (status != MatchStatus.READY) {
+      throw new ConflictException("Match is no longer waiting for players to be ready");
+    }
+    match.confirmReady(userId, now);
+    return matchRepository.save(match);
+  }
+
+  /**
+   * Primeira solução aceita da partida: ela para de aceitar submissões e aguarda as avaliações
+   * pendentes ({@code ACTIVE} → {@code FINISHING}). Sem efeito se a partida já não está ativa.
+   * Chamado pelo fluxo de submissões (issue #38).
+   */
+  @Transactional
+  public void onSubmissionAccepted(UUID matchId) {
+    matchRepository
+        .findByIdForUpdate(matchId)
+        .filter(Match::isActive)
+        .ifPresent(
+            match -> {
+              match.beginFinishing();
+              matchRepository.save(match);
+            });
+  }
+
+  /** Encerra o tempo da partida ativa que passou do limite ({@code ACTIVE} → {@code FINISHING}). */
+  @Transactional
+  public boolean closeIfTimeUp(UUID matchId) {
+    Instant now = clock.instant();
+    Optional<Match> match =
+        matchRepository.findByIdForUpdate(matchId).filter(found -> found.isTimeUp(now));
+    match.ifPresent(
+        timedOut -> {
+          timedOut.beginFinishing();
+          matchRepository.save(timedOut);
+        });
+    return match.isPresent();
+  }
+
+  /**
+   * Decide o resultado da partida em {@code FINISHING} quando nenhuma submissão está pendente e a
+   * encerra ({@code FINISHED}). Enquanto houver submissão pendente, não altera nada.
+   */
+  @Transactional
+  public boolean finishIfSettled(UUID matchId) {
+    Instant now = clock.instant();
+    Optional<Match> match =
+        matchRepository
+            .findByIdForUpdate(matchId)
+            .filter(found -> found.getStatus() == MatchStatus.FINISHING);
+    if (match.isEmpty() || standingsQuery.hasPendingSubmissions(matchId)) {
+      return false;
+    }
+    Match finishing = match.get();
+    finishing.finishWith(decideOutcome(finishing), now);
+    matchRepository.save(finishing);
+    return true;
+  }
+
+  /** Expira a sala que não iniciou no prazo e revoga o convite pendente. */
+  @Transactional
+  public boolean expireIfStale(UUID matchId) {
+    Instant now = clock.instant();
+    Optional<Match> match =
+        matchRepository
+            .findByIdForUpdate(matchId)
+            .filter(
+                found ->
+                    found.isStale(now, properties.waitingTimeout(), properties.readyTimeout()));
+    match.ifPresent(
+        stale -> {
+          stale.expire(now);
+          matchRepository.save(stale);
+          invitationRepository
+              .findPendingByMatchId(matchId)
+              .ifPresent(
+                  pending -> {
+                    pending.revoke();
+                    invitationRepository.save(pending);
+                  });
+        });
+    return match.isPresent();
+  }
+
+  private MatchOutcome decideOutcome(Match match) {
+    Instant cutoff =
+        match
+            .endsAt()
+            .orElseThrow(() -> new IllegalStateException("A finishing match must have started"));
+    Map<UUID, PlayerStanding> byUser =
+        standingsQuery.standings(match.getId(), cutoff).stream()
+            .collect(Collectors.toMap(PlayerStanding::userId, Function.identity()));
+    List<PlayerStanding> standings =
+        match.getPlayers().stream()
+            .map(MatchPlayer::getUserId)
+            .map(userId -> byUser.getOrDefault(userId, PlayerStanding.none(userId)))
+            .toList();
+    return MatchOutcome.decide(standings.get(0), standings.get(1));
+  }
+
+  private static ResourceNotFoundException notFound(UUID matchId) {
+    return new ResourceNotFoundException(MATCH, matchId.toString());
+  }
+}

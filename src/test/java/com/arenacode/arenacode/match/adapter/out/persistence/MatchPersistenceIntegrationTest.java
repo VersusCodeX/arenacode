@@ -106,6 +106,36 @@ class MatchPersistenceIntegrationTest {
   }
 
   @Test
+  void shouldPersistReadyConfirmationsAndStartTogether() {
+    Match match = savedMatchWith(alice, bob);
+    match.confirmReady(alice, NOW.plusSeconds(5));
+    match = matchRepository.save(match);
+    match.confirmReady(bob, NOW.plusSeconds(9));
+    matchRepository.save(match);
+
+    Match loaded = reload(match.getId());
+    assertThat(loaded.getStatus()).isEqualTo(MatchStatus.ACTIVE);
+    assertThat(loaded.getStartedAt()).isEqualTo(NOW.plusSeconds(9));
+    assertThat(loaded.getPlayers())
+        .extracting(MatchPlayer::getUserId, MatchPlayer::getReadyAt)
+        .containsExactly(tuple(alice, NOW.plusSeconds(5)), tuple(bob, NOW.plusSeconds(9)));
+  }
+
+  @Test
+  void readyConfirmationShouldNotPrecedeJoining() {
+    Match match = savedMatchWith(alice, bob);
+    entityManager.clear();
+
+    assertThatThrownBy(
+            () ->
+                jdbcTemplate.update(
+                    "UPDATE match_players SET ready_at = joined_at - INTERVAL '1 second'"
+                        + " WHERE match_id = ?",
+                    match.getId()))
+        .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  @Test
   void shouldPersistLifecycleAndIncrementVersion() {
     Match match = savedMatchWith(alice, bob);
     long initialVersion = match.getVersion();

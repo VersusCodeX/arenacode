@@ -33,22 +33,26 @@ public class MatchRoomService {
   private final MatchRepository matchRepository;
   private final MatchInvitationRepository invitationRepository;
   private final ProblemSelector problemSelector;
+  private final MatchProperties properties;
   private final Clock clock;
 
   public MatchRoomService(
       MatchRepository matchRepository,
       MatchInvitationRepository invitationRepository,
       ProblemSelector problemSelector,
+      MatchProperties properties,
       Clock clock) {
     this.matchRepository = matchRepository;
     this.invitationRepository = invitationRepository;
     this.problemSelector = problemSelector;
+    this.properties = properties;
     this.clock = clock;
   }
 
   /**
    * Cria a sala com o criador como primeiro jogador. O problema é sorteado agora e revelado aos
-   * jogadores quando a sala fica {@code READY}, de modo que os dois recebem o mesmo problema.
+   * jogadores quando a partida inicia ({@code ACTIVE}), de modo que os dois recebem o mesmo
+   * problema e nenhum o lê antes de o tempo começar.
    */
   @Transactional
   public CreatedRoom createRoom(UUID userId, MatchVisibility visibility) {
@@ -62,7 +66,7 @@ public class MatchRoomService {
                     new BusinessRuleViolationException(
                         "No published problem is available for matches"));
 
-    Match match = Match.create(problemId, visibility, Match.DEFAULT_DURATION, userId, now);
+    Match match = Match.create(problemId, visibility, properties.defaultDuration(), userId, now);
     match.addPlayer(userId, PlayerSide.PLAYER_ONE, null, now);
     Match saved = save(match);
 
