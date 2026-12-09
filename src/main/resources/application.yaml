@@ -44,6 +44,14 @@ app:
   submission:
     max-source-size: ${APP_SUBMISSION_MAX_SOURCE_SIZE:64KB}
     min-interval: ${APP_SUBMISSION_MIN_INTERVAL:5s}
+  # Sandbox de execucao (ADR 0005, #39). Lido somente pelo worker (perfil worker); a API nao fala
+  # com o Docker. Demais limites tem padrao em SandboxProperties (docs/operations/sandbox.md).
+  sandbox:
+    docker-command: ${APP_SANDBOX_DOCKER_COMMAND:docker}
+    languages:
+      JAVA_21:
+        image: ${APP_SANDBOX_JAVA21_IMAGE:arenacode-sandbox-java21:1}
+        source-file: Main.java
 
 management:
   endpoints:

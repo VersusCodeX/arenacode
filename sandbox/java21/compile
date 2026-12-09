@@ -1,0 +1,23 @@
+#!/bin/sh
+# Compila o Main.java recebido em stdin (tar) e escreve o programa (jar) em stdout.
+# Saida: 0 = compilou; 1 = erro de compilacao (diagnostico em stderr); outra = falha do sandbox.
+set -u
+
+tar -x -f - -C /sandbox --no-same-owner --no-same-permissions || exit 70
+[ -f /sandbox/Main.java ] || exit 70
+mkdir /sandbox/classes || exit 70
+
+# -proc:none: nenhum processador de anotacao roda durante a compilacao.
+javac -J-Xmx256m -J-XX:+UseSerialGC -J-XX:-UsePerfData \
+  -encoding UTF-8 -proc:none -nowarn -d /sandbox/classes /sandbox/Main.java 1>&2
+status=$?
+if [ "$status" -eq 1 ]; then exit 1; fi
+if [ "$status" -ne 0 ]; then exit 70; fi
+
+if [ ! -f /sandbox/classes/Main.class ]; then
+  echo "error: expected a class named Main in the default package" >&2
+  exit 1
+fi
+
+jar -J-Xmx128m -J-XX:-UsePerfData --create --file /sandbox/program.jar -C /sandbox/classes . || exit 70
+exec cat /sandbox/program.jar

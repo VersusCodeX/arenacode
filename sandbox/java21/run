@@ -1,0 +1,48 @@
+#!/bin/sh
+# Executa o programa contra um caso de teste.
+# Uso: run <timeout_ms> <memory_kb> <stderr_limit>
+# stdin: tar com program.jar e input. stdout: saida do programa, sem alteracao.
+# stderr: ate <stderr_limit> bytes do stderr do programa, seguidos da linha
+#   ARENACODE-RESULT exit=<n> time_ms=<n> memory_kb=<n|-1> timed_out=<0|1> oom=<0|1>
+# Nada aqui e confiavel para o worker alem do que o codigo do usuario nao consegue forjar a seu favor:
+# o veredicto vem da comparacao de saida feita no worker e do limite de tempo imposto de fora.
+set -u
+
+timeout_ms=$1
+memory_kb=$2
+stderr_limit=$3
+
+tar -x -f - -C /sandbox --no-same-owner --no-same-permissions || exit 70
+[ -f /sandbox/program.jar ] && [ -f /sandbox/input ] || exit 70
+
+seconds="$((timeout_ms / 1000)).$(printf '%03d' $((timeout_ms % 1000)))"
+start=$(date +%s%N)
+timeout -s KILL "$seconds" java -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -XX:-UsePerfData \
+  -XX:OnOutOfMemoryError='touch /sandbox/.oom' -XX:+ExitOnOutOfMemoryError -Xmx"${memory_kb}k" -Xss64m \
+  -cp /sandbox/program.jar Main < /sandbox/input 2> /sandbox/stderr
+code=$?
+end=$(date +%s%N)
+
+# Encerra qualquer processo que o programa tenha deixado (este script e o PID 1 e nao e afetado).
+kill -KILL -1 2>/dev/null
+
+elapsed_ms=$(( (end - start) / 1000000 ))
+timed_out=0
+if [ "$code" -eq 124 ] || { [ "$code" -eq 137 ] && [ "$elapsed_ms" -ge "$timeout_ms" ]; }; then
+  timed_out=1
+fi
+
+# Marcador criado pela JVM ao esgotar a memoria, ou processo morto pelo OOM killer do cgroup.
+oom=0
+if [ -f /sandbox/.oom ]; then oom=1; fi
+oom_kills=$(grep '^oom_kill ' /sys/fs/cgroup/memory.events 2>/dev/null | cut -d ' ' -f 2)
+if [ "${oom_kills:-0}" -gt 0 ]; then oom=1; fi
+
+memory_used_kb=-1
+peak=$(cat /sys/fs/cgroup/memory.peak 2>/dev/null)
+if [ -n "$peak" ]; then memory_used_kb=$((peak / 1024)); fi
+
+head -c "$stderr_limit" /sandbox/stderr >&2
+printf '\nARENACODE-RESULT exit=%d time_ms=%d memory_kb=%d timed_out=%d oom=%d\n' \
+  "$code" "$elapsed_ms" "$memory_used_kb" "$timed_out" "$oom" >&2
+exit 0
