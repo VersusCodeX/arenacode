@@ -89,7 +89,7 @@ Exigem `Authorization: Bearer <token>`; usuários cadastrados e convidados (`POS
 - **Timer:** o servidor é a fonte de verdade. Toda resposta traz `endsAt` (nulo antes do início) e `serverTime`; o tempo restante é `endsAt - serverTime`, sem depender do relógio do cliente.
 - **Fim:** quando o tempo acaba, ou na primeira solução aceita, a partida passa a `FINISHING`, aguarda as submissões pendentes e termina em `FINISHED`, com `result` de cada jogador `WIN`, `LOSS` ou `DRAW`. Um job no servidor verifica os prazos a cada poucos segundos (`app.match.scheduler.interval`, padrão 5 s), então a mudança de status pode chegar até esse intervalo depois de `endsAt`.
 - **Expiração:** sala aguardando oponente por 24 h (`app.match.waiting-timeout`) ou completa sem os dois "pronto" por 5 min (`app.match.ready-timeout`) passa a `EXPIRED`, e o convite pendente é revogado.
-- Até a issue #38 (submissões), nenhuma partida tem submissões e o fim do tempo termina empatado.
+- O resultado segue a regra de vitória a partir das submissões (seção abaixo). Partida sem teste aprovado termina empatada.
 
 **Erros:**
 
@@ -100,6 +100,50 @@ Exigem `Authorization: Bearer <token>`; usuários cadastrados e convidados (`POS
 | `404` | Sala inexistente; sala privada acessada por quem não é jogador ou com convite inválido, usado, expirado ou de outra sala. A resposta não revela se a sala existe. |
 | `409` | Sala cheia ou fora de `WAITING_FOR_PLAYERS`; usuário já está em outra partida em andamento; alteração concorrente da sala; `ready` antes de haver oponente, depois do início da partida ou por quem não é jogador de sala pública. |
 | `422` | Não há problema publicado disponível para partidas. |
+
+## Submissões (`/api/v1/submissions`)
+
+Exigem `Authorization: Bearer <token>`. A avaliação é assíncrona: a API grava a submissão na fila e um worker separado a executa no sandbox ([ADR 0006](../architecture/adr/0006-phase1-async-submission-execution.md)). Regras em `docs/requirements.md` (RF04).
+
+| Método e rota | Descrição | Sucesso |
+|---|---|---|
+| `POST /api/v1/submissions` | Envia código para a partida em andamento. Corpo: `{"matchId", "language", "sourceCode"}`. Cabeçalho opcional `Idempotency-Key`. | `202` + `Location`; `200` ao repetir a chave |
+| `GET /api/v1/submissions/{id}` | Estado e resultado da submissão. Só o dono a vê. | `200` |
+
+**Resposta:**
+
+```json
+// POST /api/v1/submissions  {"matchId": "6f1c...", "language": "JAVA_21", "sourceCode": "class Main {...}"}
+{
+  "id": "9d2e...",
+  "matchId": "6f1c...",
+  "problemId": "b7a0...",
+  "language": "JAVA_21",
+  "status": "QUEUED",
+  "submittedAt": "2026-12-09T12:05:00Z",
+  "evaluatedAt": null,
+  "result": null
+}
+```
+
+Depois de avaliada, `status` passa ao veredito e `result` traz `{"verdict", "testsPassed", "testsTotal", "executionMs", "memoryKb"}`. A resposta nunca inclui o código-fonte nem dados de casos de teste privados.
+
+- **Quem pode enviar:** jogadores da partida `ACTIVE`, antes de `endsAt`. O problema é o da partida.
+- **Linguagens:** só `JAVA_21` na Fase 1. `PYTHON_3`, `JAVASCRIPT_NODE` e `C_17` são reconhecidas e recusadas com `422`; outro valor dá `400`.
+- **Limites** (`app.submission.*`): código de até 64 KiB (`max-source-size`) e intervalo mínimo de 5 s entre envios do mesmo jogador na partida (`min-interval`).
+- **Idempotência (RF04.7):** `Idempotency-Key` tem de 1 a 100 caracteres ASCII visíveis. A mesma chave do mesmo usuário devolve a submissão já criada, com `200`, sem criar outra.
+- **Estados:** `QUEUED` → `RUNNING` → `ACCEPTED`, `WRONG_ANSWER`, `COMPILATION_ERROR`, `RUNTIME_ERROR`, `TIME_LIMIT_EXCEEDED`, `MEMORY_LIMIT_EXCEEDED`, `OUTPUT_LIMIT_EXCEEDED` ou `SYSTEM_ERROR`. Estado terminal não muda.
+
+**Erros:**
+
+| Código | Quando |
+|---|---|
+| `400` | Corpo inválido, linguagem desconhecida, código vazio ou `Idempotency-Key` malformado. |
+| `401` | Sem token ou token inválido. |
+| `404` | Partida inexistente ou privada sem o usuário como jogador; submissão inexistente ou de outro usuário. |
+| `409` | Partida fora de `ACTIVE` ou com o tempo esgotado; usuário não é jogador da partida pública; `Idempotency-Key` já usado para outra partida. |
+| `422` | Linguagem fora da Fase 1; código acima do limite. |
+| `429` | Envio antes do intervalo mínimo; o cabeçalho `Retry-After` diz quantos segundos esperar. |
 
 ## Respostas de erro (Problem Details, RFC 9457)
 
@@ -122,6 +166,7 @@ Todos os erros da API seguem o formato `application/problem+json`, com os seguin
 | 404 | Recurso nao encontrado | `resource-not-found` |
 | 409 | Conflito de estado | `conflict` |
 | 422 | Violacao de regra de negocio | `business-rule-violation` |
+| 429 | Limite de frequencia (com `Retry-After`) | `too-many-requests` |
 | 500 | Erro interno inesperado | `internal-server-error` |
 
 ### Exemplo de resposta 400

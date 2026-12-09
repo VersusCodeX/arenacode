@@ -1,5 +1,2 @@
-/**
- * Adapters de saída para persistê£µ|ncia: repositó¡¡¡rios JPA e mapeamentos de entidades do módulo
- * de submissõ£µ£s.
- */
-package com.arenacode.arenacode.Submission.adapter.out.persistence;
+/** Adapters de saída para persistência: mapeamento JPA e consultas de submissões. */
+package com.arenacode.arenacode.submission.adapter.out.persistence;

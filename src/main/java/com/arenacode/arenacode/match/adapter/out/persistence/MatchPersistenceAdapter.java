@@ -45,6 +45,18 @@ class MatchPersistenceAdapter implements MatchRepository {
   }
 
   @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Optional<Match> findByIdForShare(UUID id) {
+    return jpaRepository.findByIdForShare(id).map(MatchPersistenceAdapter::toDomain);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<UUID> findActiveIds(int limit) {
+    return jpaRepository.findActiveIds(limit);
+  }
+
+  @Override
   @Transactional(readOnly = true)
   public List<UUID> findIdsToExpire(Instant waitingCreatedBefore, Instant fullBefore, int limit) {
     return jpaRepository.findIdsToExpire(waitingCreatedBefore, fullBefore, limit);

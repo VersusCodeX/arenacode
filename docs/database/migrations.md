@@ -142,3 +142,34 @@ modelo de dados do C4.
 - `match_players_ready_at_check` - `ready_at` nulo ou não anterior a `joined_at`.
 
 **Dependências:** V7 (`matches`, `match_players`).
+
+### V10__submissions.sql
+
+**Descrição:** Cria as submissões de código, que na Fase 1 são a fila do worker, e o resultado da execução (RF04, issue #38, ADR 0006).
+
+**Módulo:** submission  
+**Data:** 2026-12-09
+
+**Tabelas criadas:**
+- `submissions` - Código, linguagem, status, chave de idempotência, envio, reivindicação, tentativas e avaliação.
+- `execution_results` - Veredito, testes aprovados e totais, tempo e memória; um por submissão.
+
+**Índices criados:**
+- `submissions_problem_language_status_idx` em `submissions(problem_id, language, status, submitted_at DESC)`.
+- `submissions_queue_idx` - parcial em `submissions(submitted_at) WHERE status = 'QUEUED'`.
+- `submissions_match_user_submitted_idx` em `submissions(match_id, user_id, submitted_at)`.
+- `submissions_user_idempotency_key_idx` - único parcial em `submissions(user_id, idempotency_key) WHERE idempotency_key IS NOT NULL`.
+
+**Constraints:**
+- `submissions_language_check`, `submissions_status_check`, `execution_results_verdict_check` - Valores permitidos.
+- `submissions_source_code_size_check` - Código entre 1 byte e 1 MiB.
+- `submissions_idempotency_key_check` - Chave com 1 a 100 caracteres ASCII visíveis.
+- `submissions_running_claimed_check` - `RUNNING` exige `claimed_at`.
+- `submissions_evaluated_at_check` - `evaluated_at` preenchido se, e somente se, o status for terminal.
+- `execution_results_submission_unique` - Um resultado por submissão.
+- `execution_results_tests_check`, `execution_results_accepted_check`, `execution_results_metrics_check` - Contagens e métricas coerentes.
+
+**Funções e triggers:**
+- `fn_submissions_terminal_status_immutable` / `submissions_terminal_status_immutable` - Estado terminal não muda.
+
+**Dependências:** V2 (`users`), V3 (`problems`) e V7 (`matches`).

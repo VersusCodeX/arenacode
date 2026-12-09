@@ -1,2 +1,2 @@
-/** Entidades, value objects e regras de negó|cio do contexto de submissõ£µ£s. */
-package com.arenacode.arenacode.Submission.domain;
+/** Entidades, value objects e regras de negócio de submissões. */
+package com.arenacode.arenacode.submission.domain;

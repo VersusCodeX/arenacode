@@ -853,6 +853,7 @@ classDiagram
         RUNTIME_ERROR
         TIME_LIMIT_EXCEEDED
         MEMORY_LIMIT_EXCEEDED
+        OUTPUT_LIMIT_EXCEEDED
         SYSTEM_ERROR
         CANCELLED
     }
@@ -902,6 +903,7 @@ stateDiagram-v2
     RUNNING --> RUNTIME_ERROR: processo falha
     RUNNING --> TIME_LIMIT_EXCEEDED: timeout
     RUNNING --> MEMORY_LIMIT_EXCEEDED: limite de memória
+    RUNNING --> OUTPUT_LIMIT_EXCEEDED: saída acima do limite
     RUNNING --> SYSTEM_ERROR: falha transitória/exaustão de retry
     RECEIVED --> CANCELLED: partida invalida antes do processamento
     QUEUED --> CANCELLED: partida invalida antes do processamento
@@ -911,9 +913,12 @@ stateDiagram-v2
     RUNTIME_ERROR --> [*]
     TIME_LIMIT_EXCEEDED --> [*]
     MEMORY_LIMIT_EXCEEDED --> [*]
+    OUTPUT_LIMIT_EXCEEDED --> [*]
     SYSTEM_ERROR --> [*]
     CANCELLED --> [*]
 ```
+
+> **Fase 1 ([ADR 0006](adr/0006-phase1-async-submission-execution.md)):** sem outbox, a submissão já nasce `QUEUED` e `RECEIVED` não é usado. Uma reivindicação expirada devolve a submissão de `RUNNING` a `QUEUED`; ao esgotar as tentativas, ela vai para `SYSTEM_ERROR`. Cada veredito de `Verdict` leva ao `SubmissionStatus` de mesmo nome.
 
 ## Regras críticas de execução
 

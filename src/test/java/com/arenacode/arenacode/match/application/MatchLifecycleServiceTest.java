@@ -133,6 +133,18 @@ class MatchLifecycleServiceTest {
   }
 
   @Test
+  void reconciliationShouldStopActiveMatchWithAcceptedSubmission() {
+    when(standingsQuery.hasAcceptedSubmission(match.getId())).thenReturn(false);
+    assertThat(service.stopIfSolved(match.getId())).isFalse();
+    assertThat(match.getStatus()).isEqualTo(MatchStatus.ACTIVE);
+
+    when(standingsQuery.hasAcceptedSubmission(match.getId())).thenReturn(true);
+    assertThat(service.stopIfSolved(match.getId())).isTrue();
+    assertThat(match.getStatus()).isEqualTo(MatchStatus.FINISHING);
+    assertThat(service.stopIfSolved(match.getId())).isFalse();
+  }
+
+  @Test
   void activeMatchShouldNotBeFinishedDirectly() {
     assertThat(service.finishIfSettled(match.getId())).isFalse();
     assertThat(match.getStatus()).isEqualTo(MatchStatus.ACTIVE);

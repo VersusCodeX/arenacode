@@ -20,6 +20,15 @@ interface MatchJpaRepository extends JpaRepository<MatchJpaEntity, UUID> {
   @Query("SELECT m FROM MatchJpaEntity m WHERE m.id = :id")
   Optional<MatchJpaEntity> findByIdForUpdate(@Param("id") UUID id);
 
+  @Lock(LockModeType.PESSIMISTIC_READ)
+  @Query("SELECT m FROM MatchJpaEntity m WHERE m.id = :id")
+  Optional<MatchJpaEntity> findByIdForShare(@Param("id") UUID id);
+
+  @Query(
+      value = "SELECT id FROM matches WHERE status = 'ACTIVE' ORDER BY started_at LIMIT :limit",
+      nativeQuery = true)
+  List<UUID> findActiveIds(@Param("limit") int limit);
+
   /** Salas aguardando oponente desde antes de um corte, ou completas desde antes de outro. */
   @Query(
       value =

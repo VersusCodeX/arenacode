@@ -1,5 +1,2 @@
-/**
- * Adapters de entrada por mensageria: consumidores de filas para processamento assí¡¡|ncrono de
- * submissõ£µ£s.
- */
-package com.arenacode.arenacode.Submission.adapter.in.messaging;
+/** Adapters de entrada por mensageria: eventos de resultado de execução (Fase 2). */
+package com.arenacode.arenacode.submission.adapter.in.messaging;

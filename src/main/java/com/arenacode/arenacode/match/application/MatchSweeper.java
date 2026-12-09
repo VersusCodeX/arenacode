@@ -10,12 +10,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Uma passada do relógio das partidas: expira salas paradas, encerra o tempo das partidas ativas e
- * decide o resultado das que estão em {@code FINISHING}. Cada partida é tratada na sua própria
- * transação; a falha de uma não impede as demais, que voltam na próxima passada.
+ * Uma passada do relógio das partidas: expira salas paradas, para as partidas ativas já resolvidas
+ * por uma solução aceita (reconciliação do ADR 0006), encerra o tempo das demais e decide o
+ * resultado das que estão em {@code FINISHING}. Cada partida é tratada na sua própria transação; a
+ * falha de uma não impede as demais, que voltam na próxima passada.
  *
  * <p>Os passos vão nessa ordem para que uma partida cujo tempo acabou e que não tem submissões
- * pendentes termine na mesma passada.
+ * pendentes, ou que já foi resolvida, termine na mesma passada.
  */
 @Component
 public class MatchSweeper {
@@ -46,6 +47,7 @@ public class MatchSweeper {
         matchRepository.findIdsToExpire(
             now.minus(properties.waitingTimeout()), now.minus(properties.readyTimeout()), limit),
         lifecycleService::expireIfStale);
+    apply("stop", matchRepository.findActiveIds(limit), lifecycleService::stopIfSolved);
     apply(
         "close", matchRepository.findActiveIdsEndedBy(now, limit), lifecycleService::closeIfTimeUp);
     apply("finish", matchRepository.findFinishingIds(limit), lifecycleService::finishIfSettled);
