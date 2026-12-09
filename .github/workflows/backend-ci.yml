@@ -55,6 +55,10 @@ jobs:
       - name: Run tests
         run: ./gradlew test
 
+      # Sandbox (#39): monta a imagem pre-aprovada e roda os testes com Docker real.
+      - name: Run sandbox tests
+        run: ./gradlew sandboxTest
+
       - name: Run static analysis (SpotBugs)
         run: ./gradlew spotbugsMain
 

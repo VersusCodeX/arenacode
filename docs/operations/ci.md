@@ -21,14 +21,15 @@ Badge de status no topo do [README.md](../../README.md).
 
 1. **Spotless** (`./gradlew spotlessCheck`) — valida formatacao do codigo.
 2. **Testes** (`./gradlew test`) — testes unitarios e de integracao (PostgreSQL do service container).
-3. **SpotBugs** (`./gradlew spotbugsMain`) — analise estatica de bugs.
-4. **Build JAR** (`./gradlew bootJar`) — valida que o projeto compila e gera artefato executavel.
+3. **Testes do sandbox** (`./gradlew sandboxTest`) — monta a imagem `arenacode-sandbox-java21` e roda os testes com Docker real (veja [sandbox.md](sandbox.md)).
+4. **SpotBugs** (`./gradlew spotbugsMain`) — analise estatica de bugs.
+5. **Build JAR** (`./gradlew bootJar`) — valida que o projeto compila e gera artefato executavel.
 
 Esses passos rodam no job `build`. Se ele passar, o job `docker` executa:
 
-5. **Build da imagem** — builda o `Dockerfile` multi-stage com Buildx (sem publicar), usando cache do GitHub Actions.
-6. **SBOM** — gera o inventario de componentes da imagem em formato CycloneDX com Trivy.
-7. **Scan de vulnerabilidades** — Trivy varre a imagem (pacotes do Alpine e dependencias Java) e **falha o build** se houver vulnerabilidade `CRITICAL` ou `HIGH` com correcao disponivel (`ignore-unfixed`).
+6. **Build da imagem** — builda o `Dockerfile` multi-stage com Buildx (sem publicar), usando cache do GitHub Actions.
+7. **SBOM** — gera o inventario de componentes da imagem em formato CycloneDX com Trivy.
+8. **Scan de vulnerabilidades** — Trivy varre a imagem (pacotes do Alpine e dependencias Java) e **falha o build** se houver vulnerabilidade `CRITICAL` ou `HIGH` com correcao disponivel (`ignore-unfixed`).
 
 Actions de terceiros (`docker/*`, `aquasecurity/trivy-action`) sao fixadas pelo SHA completo do commit, com a versao em comentario, para evitar que uma tag reescrita altere o que roda no CI. Para atualizar, resolva o SHA da nova release e confirme que o commit pertence ao branch principal do repositorio da action.
 

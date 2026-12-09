@@ -67,7 +67,32 @@ application {
 }
 
 tasks.named<Test>("test") {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        excludeTags("sandbox")
+    }
+}
+
+// Sandbox de execucao (#39): imagem pre-aprovada e testes que precisam de Docker.
+// A tag precisa ser a mesma de app.sandbox.languages.JAVA_21.image (application.yaml).
+val sandboxJava21Image = "arenacode-sandbox-java21:1"
+
+val buildSandboxImage = tasks.register<Exec>("buildSandboxImage") {
+    group = "sandbox"
+    description = "Monta a imagem do sandbox Java 21 ($sandboxJava21Image)."
+    inputs.dir("sandbox/java21")
+    commandLine("docker", "build", "--quiet", "--tag", sandboxJava21Image, "sandbox/java21")
+}
+
+tasks.register<Test>("sandboxTest") {
+    group = "verification"
+    description = "Testes do sandbox com Docker real (codigo malicioso, limites e veredictos)."
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform {
+        includeTags("sandbox")
+    }
+    systemProperty("arenacode.sandbox.java21.image", sandboxJava21Image)
+    dependsOn(buildSandboxImage)
 }
 
 // Debug remoto opcional do bootRun (usado pelo docker-compose.dev.yml): BOOT_RUN_DEBUG_PORT=5005

@@ -2,3 +2,5 @@
 *.bat text eol=crlf
 *.jar binary
 *.sh text eol=lf
+/sandbox/*/compile text eol=lf
+/sandbox/*/run text eol=lf

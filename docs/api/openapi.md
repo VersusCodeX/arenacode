@@ -129,6 +129,7 @@ Exigem `Authorization: Bearer <token>`. A avaliação é assíncrona: a API grav
 Depois de avaliada, `status` passa ao veredito e `result` traz `{"verdict", "testsPassed", "testsTotal", "executionMs", "memoryKb"}`. A resposta nunca inclui o código-fonte nem dados de casos de teste privados.
 
 - **Quem pode enviar:** jogadores da partida `ACTIVE`, antes de `endsAt`. O problema é o da partida.
+- **Código Java:** uma classe `Main` no pacote padrão, com `public static void main(String[] args)`, lendo de `System.in` e escrevendo em `System.out`. Sem ela, a submissão termina em `COMPILATION_ERROR`. Limites e veredictos em [sandbox.md](../operations/sandbox.md).
 - **Linguagens:** só `JAVA_21` na Fase 1. `PYTHON_3`, `JAVASCRIPT_NODE` e `C_17` são reconhecidas e recusadas com `422`; outro valor dá `400`.
 - **Limites** (`app.submission.*`): código de até 64 KiB (`max-source-size`) e intervalo mínimo de 5 s entre envios do mesmo jogador na partida (`min-interval`).
 - **Idempotência (RF04.7):** `Idempotency-Key` tem de 1 a 100 caracteres ASCII visíveis. A mesma chave do mesmo usuário devolve a submissão já criada, com `200`, sem criar outra.

@@ -919,6 +919,8 @@ stateDiagram-v2
 ```
 
 > **Fase 1 ([ADR 0006](adr/0006-phase1-async-submission-execution.md)):** sem outbox, a submissão já nasce `QUEUED` e `RECEIVED` não é usado. Uma reivindicação expirada devolve a submissão de `RUNNING` a `QUEUED`; ao esgotar as tentativas, ela vai para `SYSTEM_ERROR`. Cada veredito de `Verdict` leva ao `SubmissionStatus` de mesmo nome.
+>
+> **Sandbox na Fase 1 (#39, [sandbox.md](../operations/sandbox.md)):** `SandboxClient` expõe `compile` e `run` (um container por compilação e por caso de teste) em vez de um único `execute`. `SubmissionJudge` faz o papel de `ExecutionPlanner` e `ExecutionResultParser`: compila, roda cada caso e compara a saída no worker, de modo que a saída esperada nunca entra no sandbox. `TestCaseResult` não guarda `outputPreview`, porque a saída de um programa pode ecoar a entrada de um caso privado.
 
 ## Regras críticas de execução
 
