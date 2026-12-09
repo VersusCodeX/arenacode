@@ -44,6 +44,9 @@ class MatchPlayerJpaEntity {
   @Column(name = "joined_at", nullable = false)
   private Instant joinedAt;
 
+  @Column(name = "ready_at")
+  private Instant readyAt;
+
   protected MatchPlayerJpaEntity() {}
 
   MatchPlayerJpaEntity(
@@ -53,7 +56,8 @@ class MatchPlayerJpaEntity {
       Integer ratingBefore,
       Integer ratingAfter,
       MatchPlayerResult result,
-      Instant joinedAt) {
+      Instant joinedAt,
+      Instant readyAt) {
     this.id = new MatchPlayerId(match.getId(), userId);
     this.match = match;
     this.side = side;
@@ -61,6 +65,7 @@ class MatchPlayerJpaEntity {
     this.ratingAfter = ratingAfter;
     this.result = result;
     this.joinedAt = joinedAt;
+    this.readyAt = readyAt;
   }
 
   MatchPlayerId getId() {
@@ -85,5 +90,9 @@ class MatchPlayerJpaEntity {
 
   Instant getJoinedAt() {
     return joinedAt;
+  }
+
+  Instant getReadyAt() {
+    return readyAt;
   }
 }

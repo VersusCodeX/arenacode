@@ -124,3 +124,21 @@ modelo de dados do C4.
 - `match_invitations_accepted_at_check` - `accepted_at` preenchido se, e somente se, o status for `ACCEPTED`.
 
 **Dependências:** V2 (`users`) e V7 (`matches`).
+
+### V9__match_lifecycle.sql
+
+**Descrição:** Confirmação de "pronto" dos jogadores e índice de apoio ao relógio das partidas (RF03, issue #36).
+
+**Módulo:** match  
+**Data:** 2026-12-09
+
+**Colunas adicionadas:**
+- `match_players.ready_at` - Momento em que o jogador confirmou estar pronto; nulo até confirmar.
+
+**Índices criados:**
+- `matches_open_status_idx` - parcial em `matches(status, created_at)` para os status não terminais, usado pelo job que encerra partidas e expira salas.
+
+**Constraints:**
+- `match_players_ready_at_check` - `ready_at` nulo ou não anterior a `joined_at`.
+
+**Dependências:** V7 (`matches`, `match_players`).

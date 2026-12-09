@@ -189,7 +189,8 @@ Partidas 1v1 e seu ciclo de vida (RF03).
 - `matches_expired_not_started_check`: `EXPIRED` é reservado a sala que não chegou a iniciar
   (`started_at` nulo).
 
-**Índices:** `matches_problem_id_idx`, `matches_created_by_idx`.
+**Índices:** `matches_problem_id_idx`, `matches_created_by_idx` e `matches_open_status_idx`
+(V9, parcial em `(status, created_at)` para status não terminais, usado pelo relógio das partidas).
 
 ### match_players
 
@@ -204,6 +205,7 @@ Participação de cada usuário numa partida.
 | rating_after  | INTEGER     | NULL, CHECK >= 0                                                |
 | result        | VARCHAR(20) | NOT NULL, DEFAULT 'PENDING', CHECK (PENDING, WIN, LOSS, DRAW, FORFEIT, DISCONNECTED) |
 | joined_at     | TIMESTAMPTZ | NOT NULL, DEFAULT NOW()                                         |
+| ready_at      | TIMESTAMPTZ | NULL; confirmação de "pronto" (V9), CHECK >= joined_at          |
 | in_progress   | BOOLEAN     | NOT NULL; mantido por trigger, não mapeado pela aplicação       |
 | PRIMARY KEY   | (match_id, user_id) |                                                         |
 
@@ -225,10 +227,12 @@ Participação de cada usuário numa partida.
 - Transições permitidas em `MatchStatus.canTransitionTo`:
   `WAITING_FOR_PLAYERS → READY → ACTIVE → FINISHING → FINISHED`; `WAITING_FOR_PLAYERS`/`READY →
   CANCELLED`/`EXPIRED`; `ACTIVE → CANCELLED`. Estados terminais não mudam.
-- A partida passa a `READY` quando o segundo jogador entra e só inicia com dois jogadores em lados
-  distintos.
-- O encerramento grava status e resultado dos dois jogadores juntos (`finishWithWinner` ou
-  `finishAsDraw`).
+- A partida passa a `READY` quando o segundo jogador entra e inicia (`ACTIVE`, com `started_at`)
+  quando os dois confirmam "pronto" (`confirmReady`).
+- O encerramento grava status e resultado dos dois jogadores juntos (`finishWith`, a partir do
+  resultado decidido por `MatchOutcome`).
+- Sala aguardando oponente além de `app.match.waiting-timeout` ou completa sem os dois "pronto"
+  além de `app.match.ready-timeout` expira (`isStale`). O job `MatchSweeper` aplica os prazos.
 
 ### match_invitations
 

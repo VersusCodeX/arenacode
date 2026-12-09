@@ -11,6 +11,7 @@ import com.arenacode.arenacode.match.domain.Match;
 import com.arenacode.arenacode.match.domain.MatchVisibility;
 import com.arenacode.arenacode.platform.exception.BusinessRuleViolationException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -28,6 +29,11 @@ class MatchRoomServiceTest {
           matchRepository,
           invitationRepository,
           problemSelector,
+          new MatchProperties(
+              Duration.ofMinutes(30),
+              Duration.ofHours(24),
+              Duration.ofMinutes(5),
+              new MatchProperties.Scheduler(false, Duration.ofSeconds(5), 100)),
           Clock.fixed(Instant.parse("2026-12-09T12:00:00Z"), ZoneOffset.UTC));
 
   @Test

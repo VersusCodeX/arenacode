@@ -77,7 +77,9 @@ O sistema será desenvolvido com **Java como linguagem principal**, priorizando 
 
 ### Duração e regra de vitória
 
-- A duração padrão de uma partida é de **30 minutos**, configurável por ambiente (`app.match.default-duration`). A duração efetiva é gravada na partida quando ela passa a `ACTIVE`. O servidor é a fonte de verdade do tempo.
+- A duração padrão de uma partida é de **30 minutos**, configurável por ambiente (`app.match.default-duration`). A duração é gravada na criação da sala e conta a partir do início da partida. O servidor é a fonte de verdade do tempo.
+- A partida inicia (`READY` → `ACTIVE`) quando os **dois jogadores confirmam que estão prontos**. O problema só é revelado no início, para que nenhum jogador o leia antes de o tempo correr.
+- A sala que não inicia expira (`EXPIRED`): aguardando oponente por mais de 24 horas (`app.match.waiting-timeout`) ou completa sem as duas confirmações por mais de 5 minutos (`app.match.ready-timeout`).
 - Só contam as submissões recebidas pelo servidor enquanto a partida está `ACTIVE`, ou seja, com `submitted_at` anterior ao fim da partida.
 - **Vitória por solução:** vence o jogador cuja submissão `ACCEPTED` tem o menor `submitted_at`.
   - Quando o primeiro `ACCEPTED` é avaliado, a partida passa a `FINISHING` e deixa de aceitar submissões.

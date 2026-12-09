@@ -15,7 +15,8 @@ import java.util.UUID;
  *
  * <ul>
  *   <li>no máximo dois jogadores, com usuários e lados distintos;
- *   <li>a partida fica {@code READY} quando o segundo jogador entra e só inicia com dois jogadores;
+ *   <li>a partida fica {@code READY} quando o segundo jogador entra e inicia quando os dois
+ *       confirmam que estão prontos;
  *   <li>transições seguem {@link MatchStatus#canTransitionTo(MatchStatus)}.
  * </ul>
  *
@@ -138,6 +139,24 @@ public final class Match {
     return player;
   }
 
+  /**
+   * Registra que o jogador está pronto. Quando os dois confirmam, a partida inicia ({@code READY} →
+   * {@code ACTIVE}). Repetir a confirmação não altera nada.
+   */
+  public void confirmReady(UUID userId, Instant now) {
+    Objects.requireNonNull(now, "now must not be null");
+    MatchPlayer player =
+        findPlayer(userId)
+            .orElseThrow(() -> new IllegalArgumentException("User is not a player of this match"));
+    if (status != MatchStatus.READY) {
+      throw new IllegalStateException("Match is not waiting for players to be ready: " + status);
+    }
+    player.markReady(now);
+    if (players.stream().allMatch(MatchPlayer::isReady)) {
+      start(now);
+    }
+  }
+
   /** Inicia a partida: {@code READY} → {@code ACTIVE}. */
   public void start(Instant now) {
     Objects.requireNonNull(now, "now must not be null");
@@ -155,6 +174,16 @@ public final class Match {
    */
   public void beginFinishing() {
     transitionTo(MatchStatus.FINISHING);
+  }
+
+  /**
+   * Encerra com o resultado decidido pela regra de vitória: {@code FINISHING} → {@code FINISHED}.
+   */
+  public void finishWith(MatchOutcome outcome, Instant now) {
+    Objects.requireNonNull(outcome, "outcome must not be null");
+    outcome
+        .winnerUserId()
+        .ifPresentOrElse(winner -> finishWithWinner(winner, now), () -> finishAsDraw(now));
   }
 
   /** Encerra com vencedor: {@code FINISHING} → {@code FINISHED}. */
@@ -219,6 +248,32 @@ public final class Match {
   /** Momento em que o tempo da partida acaba; vazio enquanto a partida não iniciou. */
   public Optional<Instant> endsAt() {
     return Optional.ofNullable(startedAt).map(start -> start.plus(duration));
+  }
+
+  /** Momento em que a sala ficou completa: a entrada do segundo jogador; vazio antes disso. */
+  public Optional<Instant> fullSince() {
+    if (players.size() < MAX_PLAYERS) {
+      return Optional.empty();
+    }
+    return players.stream().map(MatchPlayer::getJoinedAt).max(Instant::compareTo);
+  }
+
+  /** Indica se a partida está {@code ACTIVE} e o seu tempo já acabou. */
+  public boolean isTimeUp(Instant now) {
+    return status == MatchStatus.ACTIVE && endsAt().filter(end -> !now.isBefore(end)).isPresent();
+  }
+
+  /**
+   * Indica se a sala deve expirar por não ter iniciado a tempo: aguardando oponente há {@code
+   * waitingTimeout} ou completa há {@code readyTimeout} sem que os dois confirmem.
+   */
+  public boolean isStale(Instant now, Duration waitingTimeout, Duration readyTimeout) {
+    return switch (status) {
+      case WAITING_FOR_PLAYERS -> !now.isBefore(createdAt.plus(waitingTimeout));
+      case READY ->
+          fullSince().filter(since -> !now.isBefore(since.plus(readyTimeout))).isPresent();
+      default -> false;
+    };
   }
 
   private void finish(Instant now) {

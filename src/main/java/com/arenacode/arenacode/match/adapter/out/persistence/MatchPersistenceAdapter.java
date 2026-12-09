@@ -4,9 +4,12 @@ import com.arenacode.arenacode.match.application.MatchRepository;
 import com.arenacode.arenacode.match.domain.Match;
 import com.arenacode.arenacode.match.domain.MatchPlayer;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Implementa {@link MatchRepository} com Spring Data JPA, convertendo entre domínio e JPA. */
@@ -31,6 +34,32 @@ class MatchPersistenceAdapter implements MatchRepository {
   @Transactional(readOnly = true)
   public Optional<Match> findById(UUID id) {
     return jpaRepository.findWithPlayersById(id).map(MatchPersistenceAdapter::toDomain);
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Optional<Match> findByIdForUpdate(UUID id) {
+    // A trava vem de uma consulta só da partida; os jogadores carregam em seguida, na mesma
+    // transação. O PostgreSQL não aceita FOR UPDATE no lado opcional de um LEFT JOIN.
+    return jpaRepository.findByIdForUpdate(id).map(MatchPersistenceAdapter::toDomain);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<UUID> findIdsToExpire(Instant waitingCreatedBefore, Instant fullBefore, int limit) {
+    return jpaRepository.findIdsToExpire(waitingCreatedBefore, fullBefore, limit);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<UUID> findActiveIdsEndedBy(Instant now, int limit) {
+    return jpaRepository.findActiveIdsEndedBy(now, limit);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<UUID> findFinishingIds(int limit) {
+    return jpaRepository.findFinishingIds(limit);
   }
 
   @Override
@@ -61,7 +90,8 @@ class MatchPersistenceAdapter implements MatchRepository {
               player.getRatingBefore(),
               player.getRatingAfter(),
               player.getResult(),
-              player.getJoinedAt()));
+              player.getJoinedAt(),
+              player.getReadyAt()));
     }
     return entity;
   }
@@ -87,7 +117,8 @@ class MatchPersistenceAdapter implements MatchRepository {
                         player.getRatingBefore(),
                         player.getRatingAfter(),
                         player.getResult(),
-                        player.getJoinedAt()))
+                        player.getJoinedAt(),
+                        player.getReadyAt()))
             .toList());
   }
 }

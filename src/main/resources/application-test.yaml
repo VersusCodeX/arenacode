@@ -13,3 +13,7 @@ app:
     secret: "test-secret-key-that-is-at-least-32-bytes-long"
     issuer: "arenacode-test"
     access-token-ttl: PT15M
+  match:
+    # Os testes avancam o relogio das partidas chamando MatchSweeper diretamente.
+    scheduler:
+      enabled: false
