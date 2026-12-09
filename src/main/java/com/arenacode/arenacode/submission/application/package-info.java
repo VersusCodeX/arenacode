@@ -1,2 +1,2 @@
-/** Casos de uso e serviços de aplicaçª£o do módulo de submissõ£µ£s. */
-package com.arenacode.arenacode.Submission.application;
+/** Casos de uso, serviços de aplicação e ports de saída do módulo de submissões. */
+package com.arenacode.arenacode.submission.application;

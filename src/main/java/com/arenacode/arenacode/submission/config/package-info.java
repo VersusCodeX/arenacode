@@ -1,2 +1,2 @@
-/** Configuraçªµes especí¡¡|ficas do módulo de submissõ£µ£s. */
-package com.arenacode.arenacode.Submission.config;
+/** Configurações específicas do módulo de submissões. */
+package com.arenacode.arenacode.submission.config;

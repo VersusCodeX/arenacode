@@ -260,3 +260,66 @@ Convites por link para salas privadas (RF03.3), criados pela `V8__match_invitati
   guarda o hash.
 - O convite é usável enquanto `PENDING` e antes de `expires_at` (24 horas); cada convite admite uma
   única entrada.
+
+## Submission Module
+
+Criado pela `V10__submissions.sql`. O domínio (`submission.domain.Submission`) não depende de JPA;
+o mapeamento fica em `submission.adapter.out.persistence`. Na Fase 1, `submissions` é a própria
+fila do worker ([ADR 0006](../architecture/adr/0006-phase1-async-submission-execution.md)).
+
+### submissions
+
+Código enviado por um jogador durante uma partida (RF04).
+
+| Coluna             | Tipo         | Restrições                                                     |
+|--------------------|--------------|----------------------------------------------------------------|
+| id                 | UUID         | PRIMARY KEY (gerado pelo domínio)                              |
+| match_id           | UUID         | NOT NULL, FK → matches(id), ON DELETE CASCADE                  |
+| user_id            | UUID         | NOT NULL, FK → users(id)                                       |
+| problem_id         | UUID         | NOT NULL, FK → problems(id)                                    |
+| language           | VARCHAR(30)  | NOT NULL, CHECK (JAVA_21, PYTHON_3, JAVASCRIPT_NODE, C_17)     |
+| source_code        | TEXT         | NOT NULL, CHECK 1 byte a 1 MiB (limite da aplicação: 64 KiB)   |
+| idempotency_key    | VARCHAR(100) | NULL, CHECK ASCII visível; único por usuário                   |
+| status             | VARCHAR(30)  | NOT NULL, CHECK (QUEUED, RUNNING, ACCEPTED, WRONG_ANSWER, COMPILATION_ERROR, RUNTIME_ERROR, TIME_LIMIT_EXCEEDED, MEMORY_LIMIT_EXCEEDED, OUTPUT_LIMIT_EXCEEDED, SYSTEM_ERROR, CANCELLED) |
+| submitted_at       | TIMESTAMPTZ  | NOT NULL, DEFAULT NOW()                                        |
+| claimed_at         | TIMESTAMPTZ  | NULL; obrigatório em RUNNING (reivindicação pelo worker)       |
+| execution_attempts | INTEGER      | NOT NULL, DEFAULT 0, CHECK >= 0                                |
+| evaluated_at       | TIMESTAMPTZ  | NULL; preenchido se, e somente se, o status for terminal       |
+
+**Índices:**
+- `submissions_problem_language_status_idx` em `(problem_id, language, status, submitted_at DESC)`
+  (índice composto do C4).
+- `submissions_queue_idx`: parcial em `submitted_at` onde `status = 'QUEUED'`, a fila do worker.
+- `submissions_match_user_submitted_idx` em `(match_id, user_id, submitted_at)`: placar da partida
+  e intervalo mínimo entre envios.
+- `submissions_user_idempotency_key_idx`: único parcial em `(user_id, idempotency_key)` onde a chave
+  existe (RF04.7).
+
+**Triggers:**
+- `submissions_terminal_status_immutable` (BEFORE UPDATE OF status): recusa mudar o status de uma
+  submissão em estado terminal. Fica no banco porque o worker grava por SQL direto.
+
+### execution_results
+
+Resultado agregado da execução de uma submissão; no máximo um por submissão.
+
+| Coluna        | Tipo        | Restrições                                                       |
+|---------------|-------------|------------------------------------------------------------------|
+| id            | UUID        | PRIMARY KEY                                                      |
+| submission_id | UUID        | NOT NULL, UNIQUE, FK → submissions(id), ON DELETE CASCADE        |
+| verdict       | VARCHAR(30) | NOT NULL, CHECK (ACCEPTED, WRONG_ANSWER, COMPILATION_ERROR, RUNTIME_ERROR, TIME_LIMIT_EXCEEDED, MEMORY_LIMIT_EXCEEDED, OUTPUT_LIMIT_EXCEEDED, SYSTEM_ERROR) |
+| tests_total   | INTEGER     | NOT NULL, CHECK >= 0                                             |
+| tests_passed  | INTEGER     | NOT NULL, CHECK entre 0 e tests_total                            |
+| execution_ms  | INTEGER     | NULL, CHECK >= 0                                                 |
+| memory_kb     | INTEGER     | NULL, CHECK >= 0                                                 |
+| created_at    | TIMESTAMPTZ | NOT NULL, DEFAULT NOW()                                          |
+
+**Constraints adicionais:**
+- `execution_results_accepted_check`: `ACCEPTED` aprova todos os testes (e há pelo menos um).
+
+**Regras de domínio (aplicadas em `Submission`):**
+- Nasce `QUEUED`; o worker reivindica (`RUNNING`) e grava o resultado, que leva ao estado do
+  veredito, ou encerra em `SYSTEM_ERROR`. Estado terminal não muda.
+- Na Fase 1 só `JAVA_21` é aceita.
+- Para o placar da partida, `SYSTEM_ERROR` conta como zero testes aprovados e só contam submissões
+  anteriores ao fim da partida.

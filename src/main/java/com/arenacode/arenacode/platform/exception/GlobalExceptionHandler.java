@@ -5,6 +5,7 @@ import com.arenacode.arenacode.identity.application.AuthenticationException;
 import com.arenacode.arenacode.identity.application.EmailAlreadyExistsException;
 import java.net.URI;
 import java.time.Instant;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -63,6 +64,17 @@ public class GlobalExceptionHandler {
       BusinessRuleViolationException ex) {
     return problem(
         HttpStatus.UNPROCESSABLE_CONTENT, "Business rule violation", "business-rule-violation", ex);
+  }
+
+  @ExceptionHandler(TooManyRequestsException.class)
+  public ResponseEntity<ProblemDetail> handleTooManyRequests(TooManyRequestsException ex) {
+    // Retry-After em segundos inteiros, arredondado para cima (RFC 9110).
+    long seconds = Math.max(1, (ex.getRetryAfter().toMillis() + 999) / 1000);
+    ResponseEntity<ProblemDetail> response =
+        problem(HttpStatus.TOO_MANY_REQUESTS, "Too many requests", "too-many-requests", ex);
+    return ResponseEntity.status(response.getStatusCode())
+        .header(HttpHeaders.RETRY_AFTER, Long.toString(seconds))
+        .body(response.getBody());
   }
 
   /** Problem Details no formato documentado em docs/api/openapi.md. */

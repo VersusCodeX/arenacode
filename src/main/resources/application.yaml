@@ -40,6 +40,10 @@ app:
       enabled: true
       interval: 5s
       batch-size: 100
+  # Submissoes (RF04.6): tamanho maximo do codigo e intervalo minimo entre envios na partida.
+  submission:
+    max-source-size: ${APP_SUBMISSION_MAX_SOURCE_SIZE:64KB}
+    min-interval: ${APP_SUBMISSION_MIN_INTERVAL:5s}
 
 management:
   endpoints:

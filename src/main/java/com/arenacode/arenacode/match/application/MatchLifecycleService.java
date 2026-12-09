@@ -83,8 +83,8 @@ public class MatchLifecycleService {
 
   /**
    * Primeira solução aceita da partida: ela para de aceitar submissões e aguarda as avaliações
-   * pendentes ({@code ACTIVE} → {@code FINISHING}). Sem efeito se a partida já não está ativa.
-   * Chamado pelo fluxo de submissões (issue #38).
+   * pendentes ({@code ACTIVE} → {@code FINISHING}). Sem efeito se a partida já não está ativa. Para
+   * o aviso imediato do resultado de uma submissão (issues #40 e #41).
    */
   @Transactional
   public void onSubmissionAccepted(UUID matchId) {
@@ -96,6 +96,25 @@ public class MatchLifecycleService {
               match.beginFinishing();
               matchRepository.save(match);
             });
+  }
+
+  /**
+   * Reconciliação (ADR 0006): partida ativa que já tem submissão {@code ACCEPTED} para de aceitar
+   * submissões ({@code ACTIVE} → {@code FINISHING}). Cobre avisos de resultado perdidos.
+   */
+  @Transactional
+  public boolean stopIfSolved(UUID matchId) {
+    Optional<Match> match =
+        matchRepository
+            .findByIdForUpdate(matchId)
+            .filter(Match::isActive)
+            .filter(active -> standingsQuery.hasAcceptedSubmission(matchId));
+    match.ifPresent(
+        solved -> {
+          solved.beginFinishing();
+          matchRepository.save(solved);
+        });
+    return match.isPresent();
   }
 
   /** Encerra o tempo da partida ativa que passou do limite ({@code ACTIVE} → {@code FINISHING}). */
