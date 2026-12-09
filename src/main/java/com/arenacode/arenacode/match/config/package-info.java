@@ -1,2 +1,2 @@
-/** Configuraçªµes especí¡¡|ficas do módulo de partidas. */
-package com.arenacode.arenacode.Match.config;
+/** Configurações específicas do módulo de partidas. */
+package com.arenacode.arenacode.match.config;

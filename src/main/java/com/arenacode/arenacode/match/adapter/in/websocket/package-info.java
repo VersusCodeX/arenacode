@@ -1,5 +1,2 @@
-/**
- * Adapters de entrada WebSocket: handlers para comunicaçª£o em tempo real durante partidas e
- * atualizaçªµes de ranking.
- */
-package com.arenacode.arenacode.Match.adapter.in.websocket;
+/** Adapters de entrada WebSocket: comunicação em tempo real durante partidas. */
+package com.arenacode.arenacode.match.adapter.in.websocket;

@@ -68,3 +68,37 @@ Este documento lista todas as migrations do Flyway aplicadas ao banco de dados.
 - `test_cases_problem_ordinal_unique` - Ordem única por problema; `DEFERRABLE INITIALLY DEFERRED` para permitir reordenação na mesma transação.
 
 **Dependências:** V1 (`fn_set_updated_at`) e V2 (`users`, referenciada por `problems.created_by` com `ON DELETE SET NULL`).
+
+### V7__match_core.sql
+
+**Descrição:** Cria a estrutura base do módulo Match (partidas 1v1 e jogadores), conforme RF03 e o
+modelo de dados do C4.
+
+**Módulo:** match  
+**Data:** 2026-12-09
+
+**Tabelas criadas:**
+- `matches` - Partida com problema, visibilidade, status, duração, horários de início e fim, locking otimista (`version`) e trigger de `updated_at`.
+- `match_players` - Jogadores da partida, com lado, ratings, resultado e a coluna `in_progress` mantida por trigger.
+
+**Índices criados:**
+- `matches_problem_id_idx` em `matches(problem_id)`.
+- `matches_created_by_idx` em `matches(created_by)`.
+- `match_players_user_match_idx` em `match_players(user_id, match_id)`.
+- `match_players_one_in_progress_per_user_idx` - único parcial em `match_players(user_id) WHERE in_progress`.
+
+**Constraints:**
+- `matches_visibility_check`, `matches_status_check` - Valores permitidos.
+- `matches_duration_check` - Duração entre 60 e 10800 segundos.
+- `matches_started_at_check` - `ACTIVE`, `FINISHING` e `FINISHED` exigem `started_at`.
+- `matches_expired_not_started_check` - `EXPIRED` exige `started_at` nulo.
+- `matches_finished_at_check` - `finished_at` preenchido se, e somente se, o status for terminal.
+- `match_players_match_side_unique` - Um jogador por lado em cada partida.
+- `match_players_side_check`, `match_players_result_check` - Valores permitidos.
+- `match_players_rating_before_check`, `match_players_rating_after_check` - Ratings >= 0.
+
+**Funções e triggers:**
+- `fn_match_players_init_in_progress` / `match_players_init_in_progress` - Inicializa `in_progress` ao inserir jogador.
+- `fn_matches_sync_players_in_progress` / `matches_sync_players_in_progress` - Sincroniza `in_progress` quando o status da partida muda.
+
+**Dependências:** V1 (`fn_set_updated_at`), V2 (`users`) e V3 (`problems`).

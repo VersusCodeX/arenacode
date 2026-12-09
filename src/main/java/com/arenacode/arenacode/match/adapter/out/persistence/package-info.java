@@ -1,5 +1,5 @@
 /**
- * Adapters de saída para persistê£µ|ncia: repositó¡¡¡rios JPA e mapeamentos de entidades do módulo
- * de partidas.
+ * Adapters de saída para persistência: entidades JPA, repositórios Spring Data e mapeamento para o
+ * domínio do módulo de partidas.
  */
-package com.arenacode.arenacode.Match.adapter.out.persistence;
+package com.arenacode.arenacode.match.adapter.out.persistence;
