@@ -161,3 +161,71 @@ Associação muitos-para-muitos entre `problems` e `tags`.
   (`canBeUsedInMatch()`).
 - Conteúdo de test case `PRIVATE` nunca é exposto por esta camada — não há endpoint no módulo
   `problem` nesta versão (apenas domínio e persistência).
+
+## Match Module
+
+Criado pela `V7__match_core.sql`. O domínio (`match.domain.Match`, raiz do agregado) não depende de
+JPA; o mapeamento fica em `match.adapter.out.persistence`.
+
+### matches
+
+Partidas 1v1 e seu ciclo de vida (RF03).
+
+| Coluna           | Tipo        | Restrições                                                        |
+|------------------|-------------|-------------------------------------------------------------------|
+| id               | UUID        | PRIMARY KEY (gerado pelo domínio)                                 |
+| problem_id       | UUID        | NOT NULL, FK → problems(id)                                       |
+| visibility       | VARCHAR(20) | NOT NULL, CHECK (PUBLIC, PRIVATE, UNLISTED)                       |
+| status           | VARCHAR(30) | NOT NULL, CHECK (WAITING_FOR_PLAYERS, READY, ACTIVE, FINISHING, FINISHED, CANCELLED, EXPIRED) |
+| duration_seconds | INTEGER     | NOT NULL, CHECK 60..10800 (padrão da aplicação: 1800)             |
+| created_by       | UUID        | NULL, FK → users(id), ON DELETE SET NULL                          |
+| created_at       | TIMESTAMPTZ | NOT NULL, DEFAULT NOW()                                           |
+| updated_at       | TIMESTAMPTZ | NOT NULL, DEFAULT NOW(), trigger `fn_set_updated_at`              |
+| started_at       | TIMESTAMPTZ | NULL; obrigatório em ACTIVE, FINISHING e FINISHED                 |
+| finished_at      | TIMESTAMPTZ | NULL; preenchido se, e somente se, o status for terminal          |
+| version          | BIGINT      | NOT NULL, DEFAULT 0 (locking otimista)                            |
+
+**Constraints adicionais:**
+- `matches_expired_not_started_check`: `EXPIRED` é reservado a sala que não chegou a iniciar
+  (`started_at` nulo).
+
+**Índices:** `matches_problem_id_idx`, `matches_created_by_idx`.
+
+### match_players
+
+Participação de cada usuário numa partida.
+
+| Coluna        | Tipo        | Restrições                                                      |
+|---------------|-------------|-----------------------------------------------------------------|
+| match_id      | UUID        | NOT NULL, FK → matches(id), ON DELETE CASCADE                   |
+| user_id       | UUID        | NOT NULL, FK → users(id)                                        |
+| side          | VARCHAR(20) | NOT NULL, CHECK (PLAYER_ONE, PLAYER_TWO)                        |
+| rating_before | INTEGER     | NULL, CHECK >= 0                                                |
+| rating_after  | INTEGER     | NULL, CHECK >= 0                                                |
+| result        | VARCHAR(20) | NOT NULL, DEFAULT 'PENDING', CHECK (PENDING, WIN, LOSS, DRAW, FORFEIT, DISCONNECTED) |
+| joined_at     | TIMESTAMPTZ | NOT NULL, DEFAULT NOW()                                         |
+| in_progress   | BOOLEAN     | NOT NULL; mantido por trigger, não mapeado pela aplicação       |
+| PRIMARY KEY   | (match_id, user_id) |                                                         |
+
+**Constraints e índices:**
+- `match_players_match_side_unique` em `(match_id, side)`: lados distintos e, com dois lados
+  possíveis, no máximo dois jogadores por partida.
+- `match_players_user_match_idx` em `(user_id, match_id)`, para o histórico por usuário.
+- `match_players_one_in_progress_per_user_idx`: índice único parcial em `user_id` onde
+  `in_progress`. Garante no banco que um jogador participa de no máximo uma partida em andamento
+  (status não terminal), inclusive sob concorrência.
+
+**Triggers:**
+- `match_players_init_in_progress` (BEFORE INSERT): copia para `in_progress` se a partida está em
+  andamento.
+- `matches_sync_players_in_progress` (AFTER UPDATE OF status em `matches`): atualiza
+  `in_progress` dos jogadores quando o status muda.
+
+**Regras de domínio (aplicadas em `Match`):**
+- Transições permitidas em `MatchStatus.canTransitionTo`:
+  `WAITING_FOR_PLAYERS → READY → ACTIVE → FINISHING → FINISHED`; `WAITING_FOR_PLAYERS`/`READY →
+  CANCELLED`/`EXPIRED`; `ACTIVE → CANCELLED`. Estados terminais não mudam.
+- A partida passa a `READY` quando o segundo jogador entra e só inicia com dois jogadores em lados
+  distintos.
+- O encerramento grava status e resultado dos dois jogadores juntos (`finishWithWinner` ou
+  `finishAsDraw`).

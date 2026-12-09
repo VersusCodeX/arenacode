@@ -1,5 +1,5 @@
 /**
- * Módulo de partidas: matchmaking, rankings temporá¡¡|rios, histó¡¡¡rico de confrontos e
- * estatí¡¡|sticas de jogos.
+ * Módulo de partidas: salas, ciclo de vida da partida, jogadores, histórico de confrontos e
+ * estatísticas de jogos.
  */
-package com.arenacode.arenacode.Match;
+package com.arenacode.arenacode.match;
