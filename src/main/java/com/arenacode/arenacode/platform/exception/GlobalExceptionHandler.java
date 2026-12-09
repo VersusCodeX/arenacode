@@ -4,6 +4,7 @@ import com.arenacode.arenacode.identity.application.AccountDisabledException;
 import com.arenacode.arenacode.identity.application.AuthenticationException;
 import com.arenacode.arenacode.identity.application.EmailAlreadyExistsException;
 import java.net.URI;
+import java.time.Instant;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -45,6 +46,33 @@ public class GlobalExceptionHandler {
     problemDetail.setTitle("Email already exists");
     problemDetail.setType(URI.create("https://arenacode.dev/email-already-exists"));
     return ResponseEntity.status(HttpStatus.CONFLICT).body(problemDetail);
+  }
+
+  @ExceptionHandler(ResourceNotFoundException.class)
+  public ResponseEntity<ProblemDetail> handleResourceNotFound(ResourceNotFoundException ex) {
+    return problem(HttpStatus.NOT_FOUND, "Resource not found", "resource-not-found", ex);
+  }
+
+  @ExceptionHandler(ConflictException.class)
+  public ResponseEntity<ProblemDetail> handleConflict(ConflictException ex) {
+    return problem(HttpStatus.CONFLICT, "Conflict", "conflict", ex);
+  }
+
+  @ExceptionHandler(BusinessRuleViolationException.class)
+  public ResponseEntity<ProblemDetail> handleBusinessRuleViolation(
+      BusinessRuleViolationException ex) {
+    return problem(
+        HttpStatus.UNPROCESSABLE_CONTENT, "Business rule violation", "business-rule-violation", ex);
+  }
+
+  /** Problem Details no formato documentado em docs/api/openapi.md. */
+  private static ResponseEntity<ProblemDetail> problem(
+      HttpStatus status, String title, String type, RuntimeException ex) {
+    ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(status, ex.getMessage());
+    problemDetail.setTitle(title);
+    problemDetail.setType(URI.create("https://arenacode.dev/problems/" + type));
+    problemDetail.setProperty("timestamp", Instant.now());
+    return ResponseEntity.status(status).body(problemDetail);
   }
 
   @ExceptionHandler(IllegalStateException.class)

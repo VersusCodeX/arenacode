@@ -33,6 +33,12 @@ class MatchPersistenceAdapter implements MatchRepository {
     return jpaRepository.findWithPlayersById(id).map(MatchPersistenceAdapter::toDomain);
   }
 
+  @Override
+  @Transactional(readOnly = true)
+  public boolean isUserInMatchInProgress(UUID userId) {
+    return jpaRepository.existsInProgressByUserId(userId);
+  }
+
   static MatchJpaEntity toEntity(Match match) {
     MatchJpaEntity entity =
         new MatchJpaEntity(

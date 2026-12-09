@@ -206,6 +206,16 @@ public final class Match {
     return players.stream().filter(player -> player.getUserId().equals(userId)).findFirst();
   }
 
+  /** Primeiro lado ainda livre, na ordem de {@link PlayerSide}; vazio quando a sala está cheia. */
+  public Optional<PlayerSide> availableSide() {
+    for (PlayerSide side : PlayerSide.values()) {
+      if (findPlayerBySide(side).isEmpty()) {
+        return Optional.of(side);
+      }
+    }
+    return Optional.empty();
+  }
+
   /** Momento em que o tempo da partida acaba; vazio enquanto a partida não iniciou. */
   public Optional<Instant> endsAt() {
     return Optional.ofNullable(startedAt).map(start -> start.plus(duration));
