@@ -1,6 +1,7 @@
 package com.arenacode.arenacode.submission.adapter.out.persistence;
 
 import com.arenacode.arenacode.submission.domain.Verdict;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -8,9 +9,13 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /** Mapeamento JPA de {@code execution_results}: no máximo um por submissão. */
@@ -42,6 +47,13 @@ class ExecutionResultJpaEntity {
 
   @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt;
+
+  @Column(name = "compiler_output", updatable = false, columnDefinition = "TEXT")
+  private String compilerOutput;
+
+  @OneToMany(mappedBy = "executionResult", cascade = CascadeType.PERSIST)
+  @OrderBy("ordinal ASC")
+  private List<TestCaseResultJpaEntity> testCaseResults = new ArrayList<>();
 
   protected ExecutionResultJpaEntity() {}
 
@@ -90,5 +102,15 @@ class ExecutionResultJpaEntity {
 
   Instant getCreatedAt() {
     return createdAt;
+  }
+
+  String getCompilerOutput() {
+    return compilerOutput;
+  }
+
+  /** Detalhes gravados pelo worker junto com o resultado. */
+  void attachDetails(String compilerOutput, List<TestCaseResultJpaEntity> testCaseResults) {
+    this.compilerOutput = compilerOutput;
+    this.testCaseResults.addAll(testCaseResults);
   }
 }

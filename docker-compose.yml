@@ -11,19 +11,54 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: dev
       DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-arenacode}
       DATABASE_USERNAME: ${POSTGRES_USER:-arenacode}
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-password}
       JWT_SECRET: ${JWT_SECRET:-insecure-dev-only-secret-do-not-use-in-production}
-      # Redis e RabbitMQ ainda nao sao usados pela aplicacao (fases seguintes do roadmap).
+      # Redis: avisos de resultado do worker (ADR 0006). RabbitMQ ainda nao e usado (Fase 2).
       REDIS_HOST: redis
       REDIS_PORT: 6379
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
     ports:
       - "${APP_PORT:-8080}:8080"
+    networks:
+      - arenacode-network
+
+  # Worker de execucao (ADR 0006, #40): consome a fila de submissoes e roda o codigo no sandbox.
+  # Usa o Docker do host pelo socket montado abaixo, o que equivale a acesso de root ao host:
+  # aceitavel no ambiente local e na Fase 1 (docs/operations/sandbox.md). A imagem do sandbox
+  # (arenacode-sandbox-java21:1) precisa existir no host; o start.sh a constroi.
+  worker:
+    build:
+      context: .
+      target: worker
+    image: arenacode-worker:local
+    container_name: arenacode-worker
+    restart: unless-stopped
+    depends_on:
+      # A API roda as migrations; o worker so valida o schema.
+      app:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: dev,worker
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-arenacode}
+      DATABASE_USERNAME: ${POSTGRES_USER:-arenacode}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-password}
+      JWT_SECRET: ${JWT_SECRET:-insecure-dev-only-secret-do-not-use-in-production}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    # Grupo dono do socket no host, para o usuario nao-root da imagem (start.sh detecta).
+    group_add:
+      - "${DOCKER_GID:-0}"
     networks:
       - arenacode-network
 

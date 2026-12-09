@@ -1,0 +1,17 @@
+# Perfil do processo worker (ADR 0006, #40): consome a fila de submissoes e executa o codigo no
+# sandbox. Combine com o perfil do ambiente, por exemplo SPRING_PROFILES_ACTIVE=prod,worker.
+#
+# Sem servidor HTTP: a saude do processo e o arquivo de heartbeat (app.worker.heartbeat-file).
+# O schema pertence a API, que roda as migrations; o worker so valida.
+
+spring:
+  main:
+    web-application-type: none
+  flyway:
+    enabled: false
+
+app:
+  match:
+    # A reconciliacao de partidas roda na API.
+    scheduler:
+      enabled: false

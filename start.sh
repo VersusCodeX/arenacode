@@ -27,13 +27,29 @@ env_value() {
   if [ -n "$value" ]; then echo "$value"; else echo "$2"; fi
 }
 
-echo "Subindo app, PostgreSQL, Redis e RabbitMQ (aguardando ate ${WAIT_TIMEOUT}s pelos health checks)..."
+# Worker (#40): grupo dono do socket do Docker, para o usuario nao-root do container usar o
+# Docker do host. No Docker Desktop o socket e do root (0). Um DOCKER_GID no .env tem prioridade.
+if [ -z "${DOCKER_GID:-}" ]; then
+  DOCKER_GID=$(env_value DOCKER_GID "")
+fi
+if [ -z "$DOCKER_GID" ] && [ -S /var/run/docker.sock ]; then
+  DOCKER_GID=$(stat -c %g /var/run/docker.sock 2>/dev/null || stat -f %g /var/run/docker.sock)
+fi
+export DOCKER_GID="${DOCKER_GID:-0}"
+
+# Imagem do sandbox (ADR 0005): o worker cria um container dela para cada compilacao e caso de
+# teste. A tag e a de app.sandbox.languages.JAVA_21.image.
+echo "Construindo a imagem do sandbox (arenacode-sandbox-java21:1)..."
+docker build -q -t arenacode-sandbox-java21:1 sandbox/java21 >/dev/null \
+  || fail "Nao foi possivel construir a imagem do sandbox (sandbox/java21)."
+
+echo "Subindo app, worker, PostgreSQL, Redis e RabbitMQ (aguardando ate ${WAIT_TIMEOUT}s pelos health checks)..."
 if ! docker compose up -d --build --wait --wait-timeout "$WAIT_TIMEOUT"; then
   echo >&2
   docker compose ps >&2
   echo >&2
-  echo "Ultimas linhas do log da aplicacao:" >&2
-  docker compose logs --tail 40 app >&2 || true
+  echo "Ultimas linhas do log da aplicacao e do worker:" >&2
+  docker compose logs --tail 40 app worker >&2 || true
   fail "Algum servico nao ficou saudavel. Veja docs/operations/local-development.md (Troubleshooting)."
 fi
 
@@ -53,6 +69,8 @@ ArenaCode pronto. Migrations Flyway aplicadas na inicializacao da aplicacao.
   PostgreSQL .......... localhost:${POSTGRES_PORT}
   Redis ............... localhost:${REDIS_PORT}
 
-Logs:    docker compose logs -f app
+Worker:  consome a fila de submissoes (docker compose logs -f worker)
+
+Logs:    docker compose logs -f app worker
 Parar:   docker compose down
 EOF

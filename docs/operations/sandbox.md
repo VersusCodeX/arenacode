@@ -54,7 +54,17 @@ Para montar a imagem: `./gradlew buildSandboxImage`. A tag precisa ser a mesma d
 - **Tempo medido:** inclui a inicialização da JVM. **Memória medida:** pico do container (`memory.peak` do cgroup v2).
 - **Prazo externo:** se o container não terminar em tempo-limite + 1 s + 10 s (`container-overhead`), o worker o derruba com `docker rm -f`.
 - **Privacidade:** o resultado por caso guarda só veredicto, tempo e memória. A saída e o `stderr` do programa não são guardados, porque um programa pode ecoar a entrada de um caso privado.
-- **Falhas do sandbox** (Docker indisponível, imagem ausente) lançam `SandboxException`. O worker trata como falha de infraestrutura (#40).
+- **Falhas do sandbox** (Docker indisponível, imagem ausente) lançam `SandboxException`. O worker trata como falha de infraestrutura: devolve a submissão à fila e, depois de `app.worker.max-attempts` tentativas, a encerra em `SYSTEM_ERROR` ([configuration.md](configuration.md#worker-de-execução)).
+- **Saída do compilador:** gravada em `execution_results.compiler_output` (até 64 KiB) e mostrada só ao autor da submissão.
+
+## Worker em container
+
+No `docker-compose.yml`, o serviço `worker` (estágio `worker` do `Dockerfile`, com o CLI do Docker) usa o Docker do host pelo socket `/var/run/docker.sock` montado no container. Os containers do sandbox são irmãos do worker, criados pelo Docker do host, e recebem os arquivos pelo `stdin`; nenhum caminho do worker é montado neles.
+
+- **Permissão:** o usuário da imagem não é root; o compose o põe no grupo dono do socket (`group_add: ${DOCKER_GID}`). O `start.sh` detecta esse grupo; sem ele, use `DOCKER_GID` no `.env` (`stat -c %g /var/run/docker.sock`).
+- **Risco:** acesso ao socket do Docker equivale a root no host. Isso vale para o processo do worker, não para o código do usuário, que roda nos containers isolados descritos acima. Aceitável no ambiente local e na Fase 1; um host dedicado ao worker, ou um runtime como gVisor, fica para quando houver deploy (ADR 0005).
+- **Imagem do sandbox:** precisa existir no Docker do host. O `start.sh` a constrói; manualmente: `docker build -t arenacode-sandbox-java21:1 sandbox/java21`.
+- **Saúde:** o worker não tem HTTP. Ele toca `/tmp/arenacode-worker.alive` a cada 10 s, e o `HEALTHCHECK` da imagem falha se o arquivo ficar mais de 60 s sem mudar.
 
 ## Configuração (`app.sandbox.*`)
 
@@ -78,4 +88,4 @@ Para montar a imagem: `./gradlew buildSandboxImage`. A tag precisa ser a mesma d
 ./gradlew sandboxTest
 ```
 
-Precisa de Docker. A task monta a imagem e roda os testes com a tag `sandbox`: cada veredicto, loop infinito, alocação excessiva, fork bomb, criação de threads sem fim, acesso à rede, escrita fora de `/sandbox`, saída enorme, `stderr` enorme, processo em segundo plano tentando forjar o relatório e a garantia de que a saída esperada não entra no container. O `./gradlew test` não roda esses testes. O CI roda os dois.
+Precisa de Docker. A task monta a imagem e roda os testes com a tag `sandbox`: cada veredicto, loop infinito, alocação excessiva, fork bomb, criação de threads sem fim, acesso à rede, escrita fora de `/sandbox`, saída enorme, `stderr` enorme, processo em segundo plano tentando forjar o relatório e a garantia de que a saída esperada não entra no container. Inclui também o caminho completo com Docker real: API → fila → worker → resultado → Redis → fim da partida (`SubmissionResultFlowIntegrationTest`, que precisa de PostgreSQL e Redis). O `./gradlew test` não roda esses testes; ele roda o mesmo caminho com um sandbox falso. O CI roda os dois.

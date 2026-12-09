@@ -17,3 +17,6 @@ app:
     # Os testes avancam o relogio das partidas chamando MatchSweeper diretamente.
     scheduler:
       enabled: false
+  worker:
+    # Os testes processam a fila chamando SubmissionWorker diretamente.
+    enabled: false
