@@ -31,8 +31,14 @@ Ambiente completo com um comando (aplicação, PostgreSQL, Redis e RabbitMQ):
 ```bash
 git clone git@github.com:VersusCodeX/arenacode.git
 cd arenacode
+./start.sh        # Windows: start.bat
+```
+
+O script cria o `.env` a partir do `.env.example` (se ainda não existir), sobe os serviços, aguarda os health checks e exibe as URLs de acesso. Equivalente manual:
+
+```bash
 cp .env.example .env
-docker compose up -d
+docker compose up -d --wait
 docker compose ps
 ```
 
