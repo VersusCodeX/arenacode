@@ -28,14 +28,23 @@ if not exist .env (
   echo Arquivo .env criado a partir do .env.example.
 )
 
-echo Subindo app, PostgreSQL, Redis e RabbitMQ (aguardando ate %WAIT_TIMEOUT%s pelos health checks)...
+rem Imagem do sandbox (ADR 0005): o worker cria um container dela para cada compilacao e caso de
+rem teste. No Docker Desktop o socket do Docker e do root, entao DOCKER_GID fica no padrao 0.
+echo Construindo a imagem do sandbox (arenacode-sandbox-java21:1)...
+docker build -q -t arenacode-sandbox-java21:1 sandbox\java21 >nul
+if errorlevel 1 (
+  echo ERRO: Nao foi possivel construir a imagem do sandbox ^(sandbox\java21^).
+  exit /b 1
+)
+
+echo Subindo app, worker, PostgreSQL, Redis e RabbitMQ (aguardando ate %WAIT_TIMEOUT%s pelos health checks)...
 docker compose up -d --build --wait --wait-timeout %WAIT_TIMEOUT%
 if errorlevel 1 (
   echo.
   docker compose ps
   echo.
-  echo Ultimas linhas do log da aplicacao:
-  docker compose logs --tail 40 app
+  echo Ultimas linhas do log da aplicacao e do worker:
+  docker compose logs --tail 40 app worker
   echo ERRO: Algum servico nao ficou saudavel. Veja docs\operations\local-development.md ^(Troubleshooting^).
   exit /b 1
 )
@@ -61,7 +70,9 @@ echo   RabbitMQ Management . http://localhost:%RABBITMQ_MANAGEMENT_PORT%
 echo   PostgreSQL .......... localhost:%POSTGRES_PORT%
 echo   Redis ............... localhost:%REDIS_PORT%
 echo.
-echo Logs:    docker compose logs -f app
+echo Worker:  consome a fila de submissoes ^(docker compose logs -f worker^)
+echo.
+echo Logs:    docker compose logs -f app worker
 echo Parar:   docker compose down
 
 endlocal

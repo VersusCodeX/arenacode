@@ -26,8 +26,8 @@ RUN ./gradlew bootJar --no-daemon "-Dorg.gradle.jvmargs=${GRADLE_JVMARGS}"
 RUN cp build/libs/*.jar application.jar \
     && java -Djarmode=tools -jar application.jar extract --layers --destination extracted
 
-# ---------- Stage 2: runtime com JRE minimo ----------
-FROM eclipse-temurin:21-jre-alpine AS runtime
+# ---------- Stage 2: base comum da API e do worker (JRE minimo) ----------
+FROM eclipse-temurin:21-jre-alpine AS runtime-base
 WORKDIR /app
 
 # Atualiza pacotes do Alpine (a imagem base pode trazer versoes com CVEs ja corrigidos)
@@ -40,15 +40,34 @@ COPY --from=builder --chown=arenacode:arenacode /workspace/extracted/spring-boot
 COPY --from=builder --chown=arenacode:arenacode /workspace/extracted/snapshot-dependencies/ ./
 COPY --from=builder --chown=arenacode:arenacode /workspace/extracted/application/ ./
 
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75.0"
+
+ENTRYPOINT ["java", "-jar", "application.jar"]
+
+# ---------- Stage 3: worker de execucao (ADR 0006, #40) ----------
+# docker build --target worker. O mesmo jar no perfil worker: consome a fila e roda o codigo no
+# sandbox pelo Docker do host (socket montado pelo docker-compose.yml). Sem porta HTTP; a saude e
+# o arquivo de heartbeat, tocado a cada app.worker.heartbeat-interval (padrao 10s).
+FROM runtime-base AS worker
+
+RUN apk add --no-cache docker-cli
+
+USER arenacode
+
+ENV SPRING_PROFILES_ACTIVE=prod,worker
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 \
+    CMD test $(( $(date +%s) - $(stat -c %Y /tmp/arenacode-worker.alive) )) -lt 60 || exit 1
+
+# ---------- Stage 4: API (alvo padrao) ----------
+FROM runtime-base AS runtime
+
 USER arenacode
 
 ENV SPRING_PROFILES_ACTIVE=prod \
-    SERVER_PORT=8080 \
-    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75.0"
+    SERVER_PORT=8080
 
 EXPOSE 8080
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 \
     CMD wget -qO- "http://127.0.0.1:${SERVER_PORT}/actuator/health" > /dev/null || exit 1
-
-ENTRYPOINT ["java", "-jar", "application.jar"]

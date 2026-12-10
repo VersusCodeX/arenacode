@@ -65,6 +65,13 @@ O estado da submissão segue o enum `SubmissionStatus` do [diagrama de classes](
 - Os eventos de resultado passam a trafegar pelo broker em vez do Redis pub/sub.
 - O contrato HTTP (`POST /api/v1/submissions` → `202`, `GET /api/v1/submissions/{id}`) e o modelo de estados não mudam.
 
+### Implementação (#40)
+
+- Worker: `SubmissionWorker` e os laços de `SubmissionWorkerRunner`, perfil `worker`, imagem do estágio `worker` do `Dockerfile`. Configuração em `app.worker.*` ([configuration.md](../../operations/configuration.md#worker-de-execução)).
+- Canal Redis `arenacode:submission-evaluated`; na API, `SubmissionEvaluatedListener` chama `MatchLifecycleService.onSubmissionEvaluated` e depois `finishIfSettled`.
+- A gravação do resultado confere também o número da tentativa da reivindicação, para que um worker atrasado não grave sobre uma tentativa nova.
+- Cada instância da API que assina o canal registra o evento `SUBMISSION_EVALUATED`. Na Fase 1 a API roda numa instância só, como a reconciliação e o broker STOMP em memória; com mais instâncias, o evento sairia repetido.
+
 ## Consequências positivas
 
 - Código não confiável continua fora da API desde a primeira entrega, como exige o ADR 0005.

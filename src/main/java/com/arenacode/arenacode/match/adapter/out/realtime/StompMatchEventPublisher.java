@@ -5,6 +5,7 @@ import com.arenacode.arenacode.match.application.MatchEventsRecorded;
 import com.arenacode.arenacode.match.domain.MatchEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Profile;
 import org.springframework.messaging.MessagingException;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
@@ -19,6 +20,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * sequência e recupera o estado pelo snapshot ({@code GET /api/v1/matches/{id}}).
  */
 @Component
+@Profile("!worker")
 class StompMatchEventPublisher {
 
   private static final Logger log = LoggerFactory.getLogger(StompMatchEventPublisher.class);

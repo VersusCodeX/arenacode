@@ -157,4 +157,40 @@ class SubmissionDomainTest {
     assertThatThrownBy(() -> new ExecutionResult(Verdict.RUNTIME_ERROR, 3, 0, -1, null))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Test
+  void releasedClaimShouldReturnToTheQueue() {
+    Submission submission = running();
+
+    submission.releaseClaim(3, NOW.plusSeconds(10));
+
+    assertThat(submission.getStatus()).isEqualTo(SubmissionStatus.QUEUED);
+    assertThat(submission.getClaimedAt()).isNull();
+    assertThat(submission.getExecutionAttempts()).isOne();
+    assertThat(submission.getEvaluatedAt()).isNull();
+
+    submission.claim(NOW.plusSeconds(20));
+    assertThat(submission.getExecutionAttempts()).isEqualTo(2);
+  }
+
+  @Test
+  void releaseOnTheLastAttemptShouldEndInSystemError() {
+    Submission submission = running();
+    submission.releaseClaim(2, NOW.plusSeconds(10));
+    submission.claim(NOW.plusSeconds(20));
+
+    submission.releaseClaim(2, NOW.plusSeconds(30));
+
+    assertThat(submission.getStatus()).isEqualTo(SubmissionStatus.SYSTEM_ERROR);
+    assertThat(submission.getEvaluatedAt()).isEqualTo(NOW.plusSeconds(30));
+    assertThat(submission.getResult()).isNull();
+  }
+
+  @Test
+  void onlyRunningSubmissionShouldBeReleased() {
+    assertThatThrownBy(() -> queued().releaseClaim(3, NOW))
+        .isInstanceOf(InvalidSubmissionStateException.class);
+    assertThatThrownBy(() -> running().releaseClaim(0, NOW))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
 }

@@ -195,3 +195,25 @@ modelo de dados do C4.
 - `fn_match_events_immutable` / `match_events_immutable` - Eventos não mudam.
 
 **Dependências:** V2 (`users`) e V7 (`matches`).
+
+## V12__test_case_results.sql
+
+**Descrição:** Resultado por caso de teste e saída do compilador, gravados pelo worker (RF04.4, issue #40).
+
+**Data:** 2026-12-09
+
+**Tabelas criadas:**
+- `test_case_results` - Veredito, tempo e memória de cada caso de teste de uma execução. Não guarda a saída do programa.
+
+**Colunas adicionadas:**
+- `execution_results.compiler_output` - Saída do compilador, mostrada só ao autor da submissão.
+
+**Constraints:**
+- `execution_results_compiler_output_size_check` - Até 65536 bytes.
+- `test_case_results_result_ordinal_unique` - Um resultado por caso em cada execução.
+- `test_case_results_ordinal_check`, `test_case_results_verdict_check`, `test_case_results_metrics_check` - Valores permitidos.
+
+**Índices:**
+- `submissions_running_claimed_idx` - Parcial em `submissions(claimed_at)` onde `status = 'RUNNING'`, para recuperar reivindicações expiradas.
+
+**Dependências:** V3 (`test_cases`) e V10 (`submissions`, `execution_results`).

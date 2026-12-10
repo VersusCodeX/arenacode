@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
@@ -43,6 +44,7 @@ public class DockerSandboxClient implements SandboxClient {
   private final SandboxProperties properties;
   private final ContainerRunner runner;
 
+  @Autowired
   public DockerSandboxClient(SandboxProperties properties) {
     this(properties, new ContainerRunner(properties.dockerCommand()));
   }

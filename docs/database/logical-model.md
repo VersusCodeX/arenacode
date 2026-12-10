@@ -321,6 +321,8 @@ Código enviado por um jogador durante uma partida (RF04).
   e intervalo mínimo entre envios.
 - `submissions_user_idempotency_key_idx`: único parcial em `(user_id, idempotency_key)` onde a chave
   existe (RF04.7).
+- `submissions_running_claimed_idx` (V12): parcial em `claimed_at` onde `status = 'RUNNING'`, para o
+  worker achar reivindicações expiradas.
 
 **Triggers:**
 - `submissions_terminal_status_immutable` (BEFORE UPDATE OF status): recusa mudar o status de uma
@@ -340,13 +342,34 @@ Resultado agregado da execução de uma submissão; no máximo um por submissão
 | execution_ms  | INTEGER     | NULL, CHECK >= 0                                                 |
 | memory_kb     | INTEGER     | NULL, CHECK >= 0                                                 |
 | created_at    | TIMESTAMPTZ | NOT NULL, DEFAULT NOW()                                          |
+| compiler_output | TEXT      | NULL, CHECK até 65536 bytes (V12); mostrada só ao autor          |
 
 **Constraints adicionais:**
 - `execution_results_accepted_check`: `ACCEPTED` aprova todos os testes (e há pelo menos um).
 
+### test_case_results
+
+Resultado de cada caso de teste de uma execução (V12, RF04.4). Guarda só veredito e métricas: a
+saída do programa pode ecoar a entrada de um caso privado e não é gravada.
+
+| Coluna              | Tipo        | Restrições                                                  |
+|---------------------|-------------|-------------------------------------------------------------|
+| id                  | UUID        | PRIMARY KEY                                                 |
+| execution_result_id | UUID        | NOT NULL, FK → execution_results(id), ON DELETE CASCADE     |
+| test_case_id        | UUID        | NULL, FK → test_cases(id), ON DELETE SET NULL               |
+| ordinal             | INTEGER     | NOT NULL, CHECK >= 1; UNIQUE com execution_result_id        |
+| verdict             | VARCHAR(30) | NOT NULL, CHECK (ACCEPTED, WRONG_ANSWER, RUNTIME_ERROR, TIME_LIMIT_EXCEEDED, MEMORY_LIMIT_EXCEEDED, OUTPUT_LIMIT_EXCEEDED, SYSTEM_ERROR) |
+| execution_ms        | INTEGER     | NULL, CHECK >= 0                                            |
+| memory_kb           | INTEGER     | NULL, CHECK >= 0                                            |
+
+Em `COMPILATION_ERROR` nenhum caso roda e não há linhas.
+
 **Regras de domínio (aplicadas em `Submission`):**
-- Nasce `QUEUED`; o worker reivindica (`RUNNING`) e grava o resultado, que leva ao estado do
-  veredito, ou encerra em `SYSTEM_ERROR`. Estado terminal não muda.
+- Nasce `QUEUED`; o worker reivindica (`RUNNING`, mais uma tentativa) e grava o resultado, que leva
+  ao estado do veredito. Falha de infraestrutura ou reivindicação expirada devolve a `QUEUED`; na
+  última tentativa (`app.worker.max-attempts`) encerra em `SYSTEM_ERROR`. Estado terminal não muda.
+- O resultado só é gravado se a submissão ainda estiver `RUNNING` com o mesmo número de tentativa
+  da reivindicação: um worker atrasado não sobrescreve uma tentativa nova.
 - Na Fase 1 só `JAVA_21` é aceita.
 - Para o placar da partida, `SYSTEM_ERROR` conta como zero testes aprovados e só contam submissões
   anteriores ao fim da partida.

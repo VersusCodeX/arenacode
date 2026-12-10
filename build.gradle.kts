@@ -29,6 +29,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-websocket")
+    // Aviso de resultado do worker para a API (pub/sub, ADR 0006)
+    implementation("org.springframework.boot:spring-boot-starter-data-redis")
 
     // JWT
     implementation("com.nimbusds:nimbus-jose-jwt:9.37.3")

@@ -15,8 +15,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
-    # Os testes de integracao usam o PostgreSQL em localhost:5432 (perfil test).
-    # Mesmas credenciais de desenvolvimento do docker-compose.yml; nao sao segredos.
+    # Os testes de integracao usam o PostgreSQL em localhost:5432 e o Redis em localhost:6379
+    # (perfil test). Mesmas credenciais de desenvolvimento do docker-compose.yml; nao sao segredos.
     services:
       postgres:
         image: postgres:16-alpine
@@ -28,6 +28,16 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U arenacode -d arenacode"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      # Avisos de resultado do worker para a API (ADR 0006, #40).
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
