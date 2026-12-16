@@ -264,14 +264,15 @@ Convites por link para salas privadas (RF03.3), criados pela `V8__match_invitati
 
 ### match_events
 
-Eventos da partida entregues por WebSocket (RF08), criados pela `V11__match_events.sql`.
+Eventos da partida entregues por WebSocket (RF08), criados pela `V11__match_events.sql`. A V13
+acrescenta o tipo `SUBMISSION_RECEIVED` (#41).
 
 | Coluna          | Tipo        | Restrições                                                     |
 |-----------------|-------------|----------------------------------------------------------------|
 | id              | UUID        | PRIMARY KEY                                                    |
 | match_id        | UUID        | NOT NULL, FK → matches(id), ON DELETE CASCADE                  |
 | sequence_number | BIGINT      | NOT NULL, CHECK >= 1                                           |
-| type            | VARCHAR(40) | NOT NULL, CHECK (PLAYER_JOINED, PLAYER_READY, MATCH_STARTED, SUBMISSION_EVALUATED, MATCH_FINISHED, MATCH_EXPIRED) |
+| type            | VARCHAR(40) | NOT NULL, CHECK (PLAYER_JOINED, PLAYER_READY, MATCH_STARTED, SUBMISSION_RECEIVED, SUBMISSION_EVALUATED, MATCH_FINISHED, MATCH_EXPIRED) |
 | actor_user_id   | UUID        | NULL, FK → users(id), ON DELETE SET NULL; nulo quando o evento é do sistema |
 | payload         | JSONB       | NOT NULL, CHECK objeto JSON; nunca contém código-fonte nem casos de teste |
 | occurred_at     | TIMESTAMPTZ | NOT NULL                                                       |

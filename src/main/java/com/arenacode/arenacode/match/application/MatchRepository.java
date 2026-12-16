@@ -26,12 +26,6 @@ public interface MatchRepository {
    */
   Optional<Match> findByIdForUpdate(UUID id);
 
-  /**
-   * Carrega a partida com trava compartilhada na linha até o fim da transação corrente, que é
-   * obrigatória: impede mudanças na partida, mas não bloqueia outras leituras compartilhadas.
-   */
-  Optional<Match> findByIdForShare(UUID id);
-
   /** Partidas {@code ACTIVE}, para a reconciliação de soluções aceitas. */
   List<UUID> findActiveIds(int limit);
 

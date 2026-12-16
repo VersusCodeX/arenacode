@@ -1,5 +1,6 @@
 package com.arenacode.arenacode.match.adapter.in.web;
 
+import com.arenacode.arenacode.match.application.PlayerProgress;
 import com.arenacode.arenacode.match.domain.Match;
 import com.arenacode.arenacode.match.domain.MatchPlayer;
 import com.arenacode.arenacode.match.domain.MatchPlayerResult;
@@ -44,9 +45,9 @@ public record MatchResponse(
   }
 
   /**
-   * @param testsPassed melhor número de testes aprovados de cada jogador (placar agregado)
+   * @param progress placar agregado de cada jogador; vazio antes do início
    */
-  static MatchResponse from(Match match, Instant serverTime, Map<UUID, Integer> testsPassed) {
+  static MatchResponse from(Match match, Instant serverTime, Map<UUID, PlayerProgress> progress) {
     // O problema só aparece depois do início, para nenhum jogador lê-lo antes de o tempo correr.
     boolean problemRevealed = match.getStartedAt() != null;
     return new MatchResponse(
@@ -66,21 +67,49 @@ public record MatchResponse(
                 player ->
                     PlayerResponse.from(
                         player,
-                        problemRevealed ? testsPassed.getOrDefault(player.getUserId(), 0) : null))
+                        problemRevealed
+                            ? progress.getOrDefault(player.getUserId(), notStarted(player))
+                            : null))
             .toList());
   }
 
+  private static PlayerProgress notStarted(MatchPlayer player) {
+    return new PlayerProgress(player.getUserId(), 0, null, null, null, false, List.of());
+  }
+
   /**
-   * Jogador da sala.
+   * Jogador da sala, com o placar agregado (RF12.3): nada de código-fonte nem dados de casos de
+   * teste. Os campos do placar são nulos antes do início.
    *
-   * @param testsPassed melhor número de testes aprovados; nulo antes do início
+   * @param testsPassed melhor número de testes aprovados numa submissão
+   * @param testsTotal total de testes do problema; nulo até a primeira avaliação
+   * @param bestPassedAt envio da primeira submissão que atingiu {@code testsPassed}; nulo enquanto
+   *     nenhum teste passou
+   * @param lastVerdict veredito da última submissão avaliada
+   * @param evaluating nulo antes do início; {@code true} com submissão na fila ou em execução
    */
   public record PlayerResponse(
-      UUID userId, PlayerSide side, boolean ready, MatchPlayerResult result, Integer testsPassed) {
+      UUID userId,
+      PlayerSide side,
+      boolean ready,
+      MatchPlayerResult result,
+      Integer testsPassed,
+      Integer testsTotal,
+      Instant bestPassedAt,
+      String lastVerdict,
+      Boolean evaluating) {
 
-    static PlayerResponse from(MatchPlayer player, Integer testsPassed) {
+    static PlayerResponse from(MatchPlayer player, PlayerProgress progress) {
       return new PlayerResponse(
-          player.getUserId(), player.getSide(), player.isReady(), player.getResult(), testsPassed);
+          player.getUserId(),
+          player.getSide(),
+          player.isReady(),
+          player.getResult(),
+          progress == null ? null : progress.testsPassed(),
+          progress == null ? null : progress.testsTotal(),
+          progress == null ? null : progress.bestPassedAt(),
+          progress == null ? null : progress.lastVerdict(),
+          progress == null ? null : progress.evaluating());
     }
   }
 }

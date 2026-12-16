@@ -54,16 +54,34 @@ public sealed interface MatchEventPayload {
   }
 
   /**
+   * Um jogador enviou código e ele aguarda avaliação (issue #41). Só diz quem submeteu; o horário
+   * de envio é o {@code occurredAt} do evento.
+   */
+  record SubmissionReceived(UUID userId) implements MatchEventPayload {
+    public SubmissionReceived {
+      Objects.requireNonNull(userId, "userId must not be null");
+    }
+
+    @Override
+    public MatchEventType type() {
+      return MatchEventType.SUBMISSION_RECEIVED;
+    }
+  }
+
+  /**
    * Resultado de uma submissão, em forma agregada. Publicado quando o resultado do worker chega à
    * API (issue #40).
    *
    * @param verdict nome do veredicto da submissão
+   * @param submittedAt horário em que o servidor recebeu a submissão, base dos desempates (RF03)
    */
-  record SubmissionEvaluated(UUID userId, String verdict, int testsPassed, int testsTotal)
+  record SubmissionEvaluated(
+      UUID userId, String verdict, int testsPassed, int testsTotal, Instant submittedAt)
       implements MatchEventPayload {
     public SubmissionEvaluated {
       Objects.requireNonNull(userId, "userId must not be null");
       Objects.requireNonNull(verdict, "verdict must not be null");
+      Objects.requireNonNull(submittedAt, "submittedAt must not be null");
       if (testsTotal < 0 || testsPassed < 0 || testsPassed > testsTotal) {
         throw new IllegalArgumentException("testsPassed must be between 0 and testsTotal");
       }

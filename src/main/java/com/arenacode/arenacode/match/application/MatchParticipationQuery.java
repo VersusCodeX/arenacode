@@ -23,14 +23,18 @@ public class MatchParticipationQuery {
   }
 
   /**
-   * Lê a partida com trava compartilhada até o fim da transação do chamador, que é obrigatória.
-   * Enquanto a submissão é gravada, a partida não passa a {@code FINISHING}, que exige trava
-   * exclusiva; assim, toda submissão aceita aqui conta para o resultado.
+   * Lê a partida com trava exclusiva até o fim da transação do chamador, que é obrigatória.
+   * Enquanto a submissão é gravada, a partida não passa a {@code FINISHING}; assim, toda submissão
+   * aceita aqui conta para o resultado.
+   *
+   * <p>A trava é exclusiva, e não compartilhada, porque a mesma transação grava em seguida o evento
+   * {@code SUBMISSION_RECEIVED} ({@link MatchLifecycleService#onSubmissionReceived}). Promover uma
+   * trava compartilhada a exclusiva com outra submissão simultânea causaria deadlock.
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public Optional<MatchParticipation> lockForSubmission(UUID matchId, UUID userId, Instant now) {
     return matchRepository
-        .findByIdForShare(matchId)
+        .findByIdForUpdate(matchId)
         .map(
             match ->
                 new MatchParticipation(

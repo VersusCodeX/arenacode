@@ -13,6 +13,7 @@ import java.util.UUID;
  *
  * @param testsPassed {@code 0} quando não houve resultado ({@code SYSTEM_ERROR})
  * @param testsTotal {@code 0} quando não houve resultado ({@code SYSTEM_ERROR})
+ * @param submittedAt horário em que o servidor recebeu a submissão
  */
 public record SubmissionEvaluated(
     UUID submissionId,
@@ -21,6 +22,7 @@ public record SubmissionEvaluated(
     SubmissionStatus status,
     int testsPassed,
     int testsTotal,
+    Instant submittedAt,
     Instant evaluatedAt) {
 
   public SubmissionEvaluated {
@@ -28,6 +30,7 @@ public record SubmissionEvaluated(
     Objects.requireNonNull(matchId, "matchId must not be null");
     Objects.requireNonNull(userId, "userId must not be null");
     Objects.requireNonNull(status, "status must not be null");
+    Objects.requireNonNull(submittedAt, "submittedAt must not be null");
     if (!status.isTerminal()) {
       throw new IllegalArgumentException("Only terminal submissions are announced");
     }
@@ -45,6 +48,7 @@ public record SubmissionEvaluated(
         submission.getStatus(),
         result == null ? 0 : result.testsPassed(),
         result == null ? 0 : result.testsTotal(),
+        submission.getSubmittedAt(),
         submission.getEvaluatedAt());
   }
 

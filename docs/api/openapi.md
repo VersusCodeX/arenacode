@@ -57,6 +57,7 @@ Exigem `Authorization: Bearer <token>`; usuários cadastrados e convidados (`POS
 | `POST /api/v1/matches/{id}/join` | Entra na sala como `PLAYER_TWO`. Sala privada exige `{"inviteToken": "..."}`. Repetir a entrada de quem já é jogador devolve a sala sem mudanças. | `200` |
 | `POST /api/v1/matches/{id}/invitations` | Revoga o convite pendente e gera outro (só jogadores de sala privada aguardando oponente). | `201` |
 | `POST /api/v1/matches/{id}/ready` | Confirma que o jogador está pronto. Com os dois prontos, a partida inicia (`ACTIVE`). Repetir a confirmação devolve a partida sem mudanças. | `200` |
+| `GET /api/v1/matches/{id}/result` | Resultado final da partida `FINISHED`: vencedor ou empate e o desempenho de cada jogador. Mesma regra de acesso do `GET /api/v1/matches/{id}`. | `200` |
 
 **Criação de sala privada:**
 
@@ -75,7 +76,7 @@ Exigem `Authorization: Bearer <token>`; usuários cadastrados e convidados (`POS
     "finishedAt": null,
     "serverTime": "2026-12-09T12:00:00.120Z",
     "lastEventSequence": 1,
-    "players": [{"userId": "a1b2...", "side": "PLAYER_ONE", "ready": false, "result": "PENDING", "testsPassed": null}]
+    "players": [{"userId": "a1b2...", "side": "PLAYER_ONE", "ready": false, "result": "PENDING", "testsPassed": null, "testsTotal": null, "bestPassedAt": null, "lastVerdict": null, "evaluating": null}]
   },
   "invitation": {"inviteToken": "Q2h...43 caracteres", "expiresAt": "2026-12-10T12:00:00Z"}
 }
@@ -91,7 +92,12 @@ Exigem `Authorization: Bearer <token>`; usuários cadastrados e convidados (`POS
 - **Fim:** quando o tempo acaba, ou na primeira solução aceita, a partida passa a `FINISHING`, aguarda as submissões pendentes e termina em `FINISHED`, com `result` de cada jogador `WIN`, `LOSS` ou `DRAW`. Um job no servidor verifica os prazos a cada poucos segundos (`app.match.scheduler.interval`, padrão 5 s), então a mudança de status pode chegar até esse intervalo depois de `endsAt`.
 - **Expiração:** sala aguardando oponente por 24 h (`app.match.waiting-timeout`) ou completa sem os dois "pronto" por 5 min (`app.match.ready-timeout`) passa a `EXPIRED`, e o convite pendente é revogado.
 - O resultado segue a regra de vitória a partir das submissões (seção abaixo). Partida sem teste aprovado termina empatada.
-- **Placar agregado:** depois do início, `players[].testsPassed` traz o melhor número de testes aprovados de cada jogador (nulo antes do início).
+- **Placar agregado** (RF12.3): depois do início, cada item de `players` traz o placar do jogador. Antes do início, esses campos são nulos. Nada de código-fonte nem dados de casos de teste.
+  - `testsPassed`: melhor número de testes aprovados numa submissão (o mesmo cálculo da regra de vitória).
+  - `testsTotal`: total de testes do problema; nulo até a primeira submissão avaliada do jogador.
+  - `bestPassedAt`: envio da primeira submissão que atingiu `testsPassed`, base do desempate; nulo enquanto nenhum teste passou. O tempo do jogador é `bestPassedAt - startedAt`.
+  - `lastVerdict`: veredito da última submissão avaliada; nulo antes da primeira.
+  - `evaluating`: `true` enquanto o jogador tem submissão na fila ou em execução.
 - **`lastEventSequence`:** sequência do último evento da partida já refletido na resposta (veja "Tempo real").
 
 **Erros:**
@@ -101,8 +107,41 @@ Exigem `Authorization: Bearer <token>`; usuários cadastrados e convidados (`POS
 | `400` | `visibility` ausente ou diferente de `PUBLIC`/`PRIVATE`. |
 | `401` | Sem token ou token inválido. |
 | `404` | Sala inexistente; sala privada acessada por quem não é jogador ou com convite inválido, usado, expirado ou de outra sala. A resposta não revela se a sala existe. |
-| `409` | Sala cheia ou fora de `WAITING_FOR_PLAYERS`; usuário já está em outra partida em andamento; alteração concorrente da sala; `ready` antes de haver oponente, depois do início da partida ou por quem não é jogador de sala pública. |
+| `409` | Sala cheia ou fora de `WAITING_FOR_PLAYERS`; usuário já está em outra partida em andamento; alteração concorrente da sala; `ready` antes de haver oponente, depois do início da partida ou por quem não é jogador de sala pública; `result` de partida que não está `FINISHED`. |
 | `422` | Não há problema publicado disponível para partidas. |
+
+**Resultado final:**
+
+```json
+// GET /api/v1/matches/{id}/result
+{
+  "matchId": "6f1c...",
+  "problemId": "b7a0...",
+  "startedAt": "2026-12-09T12:01:10Z",
+  "finishedAt": "2026-12-09T12:06:12Z",
+  "winnerUserId": "a1b2...",
+  "draw": false,
+  "players": [
+    {
+      "userId": "a1b2...", "side": "PLAYER_ONE", "result": "WIN",
+      "testsPassed": 10, "testsTotal": 10, "timeMillis": 300000,
+      "submissions": [
+        {"status": "WRONG_ANSWER", "submittedAt": "2026-12-09T12:03:10Z", "elapsedMillis": 120000, "testsPassed": 7, "testsTotal": 10},
+        {"status": "ACCEPTED", "submittedAt": "2026-12-09T12:06:10Z", "elapsedMillis": 300000, "testsPassed": 10, "testsTotal": 10}
+      ]
+    },
+    {
+      "userId": "c3d4...", "side": "PLAYER_TWO", "result": "LOSS",
+      "testsPassed": 0, "testsTotal": null, "timeMillis": null, "submissions": []
+    }
+  ]
+}
+```
+
+- `winnerUserId` é nulo no empate (`draw: true`).
+- `timeMillis`: do início da partida ao envio da submissão que atingiu `testsPassed`. Para quem resolveu, é o tempo de solução; nulo quando nenhum teste passou.
+- `submissions`: todas as submissões do jogador, em ordem de envio, com o veredito (`status`). Em `SYSTEM_ERROR` ou `CANCELLED`, `testsPassed` e `testsTotal` são nulos.
+- Não traz código-fonte, saída do compilador nem dados de casos de teste. O dono vê os detalhes de cada submissão em `GET /api/v1/submissions/{id}`.
 
 ## Tempo real (WebSocket)
 
@@ -133,7 +172,8 @@ Eventos da partida ao vivo por STOMP sobre WebSocket (RF08). Na Fase 1 o broker 
 | `PLAYER_JOINED` | `{"userId", "side"}`: um jogador entrou (desafio aceito). |
 | `PLAYER_READY` | `{"userId"}`: um jogador confirmou que está pronto. |
 | `MATCH_STARTED` | `{"problemId", "startedAt", "endsAt"}`: o problema é revelado e o tempo começa. |
-| `SUBMISSION_EVALUATED` | `{"userId", "verdict", "testsPassed", "testsTotal"}`: resultado agregado de uma submissão avaliada pelo worker. `verdict` é o status terminal; em `SYSTEM_ERROR`, `testsPassed` e `testsTotal` são `0`. Chega enquanto a partida está `ACTIVE` ou `FINISHING`. |
+| `SUBMISSION_RECEIVED` | `{"userId"}`: o jogador enviou código, que aguarda avaliação. O horário de envio é o `occurredAt`. |
+| `SUBMISSION_EVALUATED` | `{"userId", "verdict", "testsPassed", "testsTotal", "submittedAt"}`: resultado agregado de uma submissão avaliada pelo worker. `verdict` é o status terminal; em `SYSTEM_ERROR`, `testsPassed` e `testsTotal` são `0`. `submittedAt` é o envio, base dos desempates, igual ao `occurredAt` do `SUBMISSION_RECEIVED` da mesma submissão. Chega enquanto a partida está `ACTIVE` ou `FINISHING`. |
 | `MATCH_FINISHED` | `{"players": [{"userId", "result"}]}`: resultado final (`WIN`, `LOSS`, `DRAW`). |
 | `MATCH_EXPIRED` | `{"reason"}`: `NO_OPPONENT` ou `NOT_READY`. |
 

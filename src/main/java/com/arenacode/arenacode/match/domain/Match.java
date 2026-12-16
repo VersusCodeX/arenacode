@@ -244,16 +244,39 @@ public final class Match {
   }
 
   /**
-   * Registra o resultado agregado de uma submissão de um jogador (issue #40). Não muda o estado da
+   * Registra que um jogador enviou código, para o placar mostrar que ele aguarda avaliação (issue
+   * #41). Só com a partida {@code ACTIVE}, a única em que se aceita submissão. Não muda o estado da
    * partida.
    */
+  public void recordSubmissionReceived(UUID userId, Instant now) {
+    if (!hasPlayer(userId)) {
+      throw new IllegalArgumentException("User is not a player of this match");
+    }
+    if (!isActive()) {
+      throw new IllegalStateException("Match is not accepting submissions: " + status);
+    }
+    record(new MatchEventPayload.SubmissionReceived(userId), userId, now);
+  }
+
+  /**
+   * Registra o resultado agregado de uma submissão de um jogador (issue #40). Não muda o estado da
+   * partida.
+   *
+   * @param submittedAt horário em que o servidor recebeu a submissão
+   */
   public void recordSubmissionEvaluated(
-      UUID userId, String verdict, int testsPassed, int testsTotal, Instant now) {
+      UUID userId,
+      String verdict,
+      int testsPassed,
+      int testsTotal,
+      Instant submittedAt,
+      Instant now) {
     if (!hasPlayer(userId)) {
       throw new IllegalArgumentException("User is not a player of this match");
     }
     record(
-        new MatchEventPayload.SubmissionEvaluated(userId, verdict, testsPassed, testsTotal),
+        new MatchEventPayload.SubmissionEvaluated(
+            userId, verdict, testsPassed, testsTotal, submittedAt),
         userId,
         now);
   }

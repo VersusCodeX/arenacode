@@ -33,4 +33,7 @@ public interface SubmissionRepository {
 
   /** Desempenho por jogador, só com submissões recebidas antes de {@code cutoff}. */
   List<SubmissionStanding> standings(UUID matchId, Instant cutoff);
+
+  /** Todas as submissões da partida, em ordem de envio. */
+  List<SubmissionSummary> summaries(UUID matchId);
 }
