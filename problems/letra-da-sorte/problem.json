@@ -1,0 +1,24 @@
+{
+  "slug": "letra-da-sorte",
+  "title": "Letra da sorte",
+  "difficulty": "EASY",
+  "tags": ["strings", "contagem"],
+  "timeLimitMs": 2000,
+  "memoryLimitKb": 262144,
+  "inputSpecification": "A primeira linha contém a palavra da sorte P. A segunda linha contém um inteiro N, o número de bilhetes. Cada uma das N linhas seguintes contém as letras de um bilhete.",
+  "outputSpecification": "Para cada bilhete, na ordem da entrada, uma linha com o número de letras de P que faltam no bilhete.",
+  "constraintsDescription": "1 ≤ |P| ≤ 100000; 1 ≤ N ≤ 1000; cada bilhete tem de 1 a 100000 letras; a soma dos tamanhos dos bilhetes é no máximo 400000. Só aparecem letras minúsculas (a–z).",
+  "tests": [
+    {"name": "01", "visibility": "PUBLIC", "small": true},
+    {"name": "02", "visibility": "PUBLIC", "small": true},
+    {"name": "03", "visibility": "PRIVATE", "small": true},
+    {"name": "04", "visibility": "PRIVATE", "small": true},
+    {"name": "05", "visibility": "PRIVATE", "small": true},
+    {"name": "06", "visibility": "PRIVATE", "small": true, "generator": "6 8 20 200 4"},
+    {"name": "07", "visibility": "PRIVATE", "small": true, "generator": "7 200 100 5000 26"},
+    {"name": "08", "visibility": "PRIVATE", "small": true, "generator": "8 1000 200 20000 6"},
+    {"name": "09", "visibility": "PRIVATE", "small": false, "generator": "9 100000 1 100000 26"},
+    {"name": "10", "visibility": "PRIVATE", "small": false, "generator": "10 100000 4 300000 3"},
+    {"name": "11", "visibility": "PRIVATE", "small": true, "generator": "11 300 1000 300000 10"}
+  ]
+}

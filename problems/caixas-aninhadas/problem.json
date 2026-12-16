@@ -1,0 +1,24 @@
+{
+  "slug": "caixas-aninhadas",
+  "title": "Caixas aninhadas",
+  "difficulty": "MEDIUM",
+  "tags": ["pilha", "strings"],
+  "timeLimitMs": 2000,
+  "memoryLimitKb": 262144,
+  "inputSpecification": "A primeira linha contém um inteiro T, o número de descrições. Cada uma das T linhas seguintes contém uma descrição, formada só pelos símbolos ( ) [ ] { }.",
+  "outputSpecification": "Para cada descrição, na ordem da entrada, uma linha com OK seguido da profundidade, se ela for válida, ou ERRO seguido da posição do erro, se não for.",
+  "constraintsDescription": "1 ≤ T ≤ 1000; cada descrição tem de 1 a 500000 símbolos; a soma dos tamanhos das descrições é no máximo 500000.",
+  "tests": [
+    {"name": "01", "visibility": "PUBLIC", "small": true},
+    {"name": "02", "visibility": "PUBLIC", "small": true},
+    {"name": "03", "visibility": "PRIVATE", "small": true},
+    {"name": "04", "visibility": "PRIVATE", "small": true},
+    {"name": "05", "visibility": "PRIVATE", "small": true, "generator": "5 100 12 mixed"},
+    {"name": "06", "visibility": "PRIVATE", "small": true, "generator": "6 300 60 mixed"},
+    {"name": "07", "visibility": "PRIVATE", "small": true, "generator": "7 200 120 valid"},
+    {"name": "08", "visibility": "PRIVATE", "small": false, "generator": "8 1000 500 mixed"},
+    {"name": "09", "visibility": "PRIVATE", "small": false, "generator": "9 2 250000 mixed"},
+    {"name": "10", "visibility": "PRIVATE", "small": false, "generator": "10 1 500000 deep"},
+    {"name": "11", "visibility": "PRIVATE", "small": false, "generator": "11 1 499999 deep"}
+  ]
+}

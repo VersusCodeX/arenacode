@@ -147,6 +147,14 @@ docker build -t arenacode-sandbox-java21:1 sandbox/java21
 SPRING_PROFILES_ACTIVE=dev,worker ./gradlew bootRun
 ```
 
+## Banco de problemas
+
+Uma instância nova não tem problemas, e partidas precisam de pelo menos um publicado. Para carregar os problemas de [`problems/`](../../problems/README.md), cadastre uma conta, liste o e-mail dela em `APP_ADMIN_EMAILS`, reinicie a API e rode:
+
+```bash
+ADMIN_EMAIL=ana@exemplo.com ADMIN_PASSWORD='...' scripts/import-problems.sh http://localhost:8080
+```
+
 ## Encerramento
 
 Pare a aplicação iniciada com `bootRun` usando `Ctrl+C`. No modo A, a aplicação para junto com os demais containers.

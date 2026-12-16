@@ -1,0 +1,23 @@
+{
+  "slug": "relogio-quebrado",
+  "title": "Relógio quebrado",
+  "difficulty": "EASY",
+  "tags": ["matemática", "aritmética modular"],
+  "timeLimitMs": 2000,
+  "memoryLimitKb": 262144,
+  "inputSpecification": "A primeira linha contém a hora inicial no formato HH:MM:SS. A segunda linha contém um inteiro N, o número de ajustes. Cada uma das N linhas seguintes contém um ajuste: o caractere + (adianta) ou - (atrasa), um espaço e o número de segundos D.",
+  "outputSpecification": "N linhas: a hora do relógio após cada ajuste, no formato HH:MM:SS.",
+  "constraintsDescription": "A hora inicial é válida (00:00:00 a 23:59:59); 1 ≤ N ≤ 30000; 0 ≤ D ≤ 10^18.",
+  "tests": [
+    {"name": "01", "visibility": "PUBLIC", "small": true},
+    {"name": "02", "visibility": "PUBLIC", "small": true},
+    {"name": "03", "visibility": "PRIVATE", "small": true},
+    {"name": "04", "visibility": "PRIVATE", "small": true},
+    {"name": "05", "visibility": "PRIVATE", "small": true},
+    {"name": "06", "visibility": "PRIVATE", "small": true, "generator": "6 20 small"},
+    {"name": "07", "visibility": "PRIVATE", "small": true, "generator": "7 500 mixed"},
+    {"name": "08", "visibility": "PRIVATE", "small": true, "generator": "8 30000 small"},
+    {"name": "09", "visibility": "PRIVATE", "small": true, "generator": "9 30000 big"},
+    {"name": "10", "visibility": "PRIVATE", "small": true, "generator": "10 30000 plus"}
+  ]
+}

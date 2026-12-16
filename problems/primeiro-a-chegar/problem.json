@@ -1,0 +1,25 @@
+{
+  "slug": "primeiro-a-chegar",
+  "title": "Primeiro a chegar",
+  "difficulty": "MEDIUM",
+  "tags": ["busca binária", "matemática"],
+  "timeLimitMs": 2000,
+  "memoryLimitKb": 262144,
+  "inputSpecification": "A primeira linha contém dois inteiros N e K. A segunda linha contém N inteiros t_1, t_2, ..., t_N, os tempos de volta dos corredores, em segundos.",
+  "outputSpecification": "Uma linha com dois inteiros: o instante, em segundos, em que a K-ésima volta é completada e o número do corredor que a completa.",
+  "constraintsDescription": "1 ≤ N ≤ 100000; 1 ≤ K ≤ 10^9; 1 ≤ t_i ≤ 10^6. A resposta pode passar de 2^31.",
+  "tests": [
+    {"name": "01", "visibility": "PUBLIC", "small": true},
+    {"name": "02", "visibility": "PUBLIC", "small": true},
+    {"name": "03", "visibility": "PRIVATE", "small": false},
+    {"name": "04", "visibility": "PRIVATE", "small": true},
+    {"name": "05", "visibility": "PRIVATE", "small": true},
+    {"name": "06", "visibility": "PRIVATE", "small": true, "generator": "6 10 50 20"},
+    {"name": "07", "visibility": "PRIVATE", "small": true, "generator": "7 100 2000 100"},
+    {"name": "08", "visibility": "PRIVATE", "small": true, "generator": "8 1000 50000 6"},
+    {"name": "09", "visibility": "PRIVATE", "small": true, "generator": "9 20000 100000 1000000"},
+    {"name": "10", "visibility": "PRIVATE", "small": false, "generator": "10 100000 1000000000 1000000"},
+    {"name": "11", "visibility": "PRIVATE", "small": false, "generator": "11 100000 1000000000 3"},
+    {"name": "12", "visibility": "PRIVATE", "small": false, "generator": "12 2 1000000000 1000000"}
+  ]
+}
