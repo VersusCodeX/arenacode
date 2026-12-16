@@ -32,6 +32,7 @@ class MatchLifecycleServiceTest {
 
   private static final Instant START = Instant.parse("2026-12-09T12:00:00Z");
   private static final Instant NOW = START.plusSeconds(600);
+  private static final Instant SUBMITTED_AT = START.plusSeconds(300);
 
   private final MatchRepository matchRepository = mock(MatchRepository.class);
   private final MatchInvitationRepository invitationRepository =
@@ -67,7 +68,8 @@ class MatchLifecycleServiceTest {
   }
 
   private void evaluated(UUID userId, String verdict, int testsPassed, boolean accepted) {
-    service.onSubmissionEvaluated(match.getId(), userId, verdict, testsPassed, 10, accepted);
+    service.onSubmissionEvaluated(
+        match.getId(), userId, verdict, testsPassed, 10, SUBMITTED_AT, accepted);
   }
 
   private MatchPlayerResult resultOf(UUID userId) {
@@ -115,7 +117,8 @@ class MatchLifecycleServiceTest {
             event ->
                 assertThat(event.payload())
                     .isEqualTo(
-                        new MatchEventPayload.SubmissionEvaluated(alice, "WRONG_ANSWER", 7, 10)));
+                        new MatchEventPayload.SubmissionEvaluated(
+                            alice, "WRONG_ANSWER", 7, 10, SUBMITTED_AT)));
   }
 
   @Test
@@ -186,6 +189,34 @@ class MatchLifecycleServiceTest {
   void activeMatchShouldNotBeFinishedDirectly() {
     assertThat(service.finishIfSettled(match.getId())).isFalse();
     assertThat(match.getStatus()).isEqualTo(MatchStatus.ACTIVE);
+    verify(matchRepository, never()).save(any(Match.class));
+  }
+
+  @Test
+  void receivedSubmissionShouldBeRecordedWhileTheMatchIsActive() {
+    match.pullPendingEvents();
+
+    service.onSubmissionReceived(match.getId(), alice, SUBMITTED_AT);
+
+    assertThat(match.pullPendingEvents())
+        .singleElement()
+        .satisfies(
+            event -> {
+              assertThat(event.payload())
+                  .isEqualTo(new MatchEventPayload.SubmissionReceived(alice));
+              assertThat(event.occurredAt()).isEqualTo(SUBMITTED_AT);
+            });
+    verify(matchRepository).save(match);
+  }
+
+  @Test
+  void receivedSubmissionShouldChangeNothingOnceTheMatchStopped() {
+    match.beginFinishing();
+    match.pullPendingEvents();
+
+    service.onSubmissionReceived(match.getId(), alice, SUBMITTED_AT);
+
+    assertThat(match.pullPendingEvents()).isEmpty();
     verify(matchRepository, never()).save(any(Match.class));
   }
 }

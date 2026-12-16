@@ -5,6 +5,7 @@ import com.arenacode.arenacode.submission.application.Judgement;
 import com.arenacode.arenacode.submission.application.SubmissionQueue;
 import com.arenacode.arenacode.submission.application.SubmissionRepository;
 import com.arenacode.arenacode.submission.application.SubmissionStanding;
+import com.arenacode.arenacode.submission.application.SubmissionSummary;
 import com.arenacode.arenacode.submission.domain.ExecutionResult;
 import com.arenacode.arenacode.submission.domain.ProgrammingLanguage;
 import com.arenacode.arenacode.submission.domain.Submission;
@@ -77,6 +78,21 @@ class SubmissionPersistenceAdapter implements SubmissionRepository, SubmissionQu
       FROM best b
       """;
 
+  /**
+   * Submissões da partida para o placar e o resultado (issue #41). {@code SYSTEM_ERROR} fica sem
+   * contagem de testes, como as submissões ainda sem resultado.
+   */
+  private static final String SUMMARIES_SQL =
+      """
+      SELECT s.user_id, s.status, s.submitted_at,
+             CASE WHEN s.status = 'SYSTEM_ERROR' THEN NULL ELSE r.tests_passed END AS tests_passed,
+             CASE WHEN s.status = 'SYSTEM_ERROR' THEN NULL ELSE r.tests_total END AS tests_total
+      FROM submissions s
+      LEFT JOIN execution_results r ON r.submission_id = s.id
+      WHERE s.match_id = :matchId
+      ORDER BY s.submitted_at, s.id
+      """;
+
   private final SubmissionJpaRepository jpaRepository;
   private final NamedParameterJdbcTemplate jdbcTemplate;
 
@@ -141,6 +157,21 @@ class SubmissionPersistenceAdapter implements SubmissionRepository, SubmissionQu
             .addValue("matchId", matchId)
             .addValue("cutoff", Timestamp.from(cutoff));
     return jdbcTemplate.query(STANDINGS_SQL, params, (rs, row) -> toStanding(rs));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<SubmissionSummary> summaries(UUID matchId) {
+    return jdbcTemplate.query(
+        SUMMARIES_SQL,
+        new MapSqlParameterSource("matchId", matchId),
+        (rs, row) ->
+            new SubmissionSummary(
+                rs.getObject("user_id", UUID.class),
+                SubmissionStatus.valueOf(rs.getString("status")),
+                rs.getObject("tests_passed", Integer.class),
+                rs.getObject("tests_total", Integer.class),
+                instant(rs, "submitted_at")));
   }
 
   @Override

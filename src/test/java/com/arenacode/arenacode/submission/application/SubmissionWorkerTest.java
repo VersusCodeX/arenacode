@@ -134,6 +134,7 @@ class SubmissionWorkerTest {
                 SubmissionStatus.ACCEPTED,
                 1,
                 1,
+                submission.getSubmittedAt(),
                 NOW));
     verify(queue, never()).release(any(), anyInt(), any());
   }

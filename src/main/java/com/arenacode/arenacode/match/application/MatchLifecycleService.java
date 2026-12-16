@@ -17,6 +17,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -82,12 +83,32 @@ public class MatchLifecycleService {
   }
 
   /**
+   * Registra o evento {@code SUBMISSION_RECEIVED} (#41) na transação que grava a submissão, que é
+   * obrigatória e já travou a partida ({@link MatchParticipationQuery#lockForSubmission}). Assim o
+   * evento só existe se a submissão existir. Fora de {@code ACTIVE} não altera nada.
+   *
+   * @param submittedAt horário em que o servidor recebeu a submissão
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void onSubmissionReceived(UUID matchId, UUID userId, Instant submittedAt) {
+    matchRepository
+        .findByIdForUpdate(matchId)
+        .filter(Match::isActive)
+        .ifPresent(
+            match -> {
+              match.recordSubmissionReceived(userId, submittedAt);
+              matchRepository.save(match);
+            });
+  }
+
+  /**
    * Aviso do worker de que uma submissão da partida foi avaliada (#40): registra o evento {@code
    * SUBMISSION_EVALUATED} enquanto a partida está {@code ACTIVE} ou {@code FINISHING} e, na
    * primeira solução aceita, a partida para de aceitar submissões ({@code ACTIVE} → {@code
    * FINISHING}). Em outro estado, ou se a partida não existe, não altera nada.
    *
    * @param verdict status terminal da submissão, como texto
+   * @param submittedAt horário em que o servidor recebeu a submissão
    * @param accepted a submissão resolveu o problema
    */
   @Transactional
@@ -97,6 +118,7 @@ public class MatchLifecycleService {
       String verdict,
       int testsPassed,
       int testsTotal,
+      Instant submittedAt,
       boolean accepted) {
     Instant now = clock.instant();
     matchRepository
@@ -107,7 +129,8 @@ public class MatchLifecycleService {
                     || match.getStatus() == MatchStatus.FINISHING)
         .ifPresent(
             match -> {
-              match.recordSubmissionEvaluated(userId, verdict, testsPassed, testsTotal, now);
+              match.recordSubmissionEvaluated(
+                  userId, verdict, testsPassed, testsTotal, submittedAt, now);
               if (accepted && match.isActive()) {
                 match.beginFinishing();
               }

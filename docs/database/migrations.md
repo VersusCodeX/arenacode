@@ -217,3 +217,14 @@ modelo de dados do C4.
 - `submissions_running_claimed_idx` - Parcial em `submissions(claimed_at)` onde `status = 'RUNNING'`, para recuperar reivindicações expiradas.
 
 **Dependências:** V3 (`test_cases`) e V10 (`submissions`, `execution_results`).
+
+## V13__submission_received_event.sql
+
+**Descrição:** Evento `SUBMISSION_RECEIVED`, para o placar mostrar que um jogador aguarda avaliação (RF12.3, issue #41).
+
+**Data:** 2026-12-16
+
+**Constraints alteradas:**
+- `match_events_type_check` - Passa a aceitar `SUBMISSION_RECEIVED`.
+
+**Dependências:** V11 (`match_events`).

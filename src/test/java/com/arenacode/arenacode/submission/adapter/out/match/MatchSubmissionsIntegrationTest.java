@@ -2,12 +2,14 @@ package com.arenacode.arenacode.submission.adapter.out.match;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.arenacode.arenacode.match.application.MatchSweeper;
 import com.arenacode.arenacode.support.ArenaTestApi;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
+import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,11 +20,13 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Resultado da partida a partir das submissões (RF03, issues #36 e #38). Os resultados de execução
- * são gravados por SQL, como o worker fará (#40), e o relógio avança por {@link MatchSweeper}.
+ * Resultado da partida a partir das submissões (RF03, issues #36, #38 e #41): regra de vitória,
+ * placar do snapshot e {@code GET /api/v1/matches/{id}/result}. Os resultados de execução são
+ * gravados por SQL, como o worker fará (#40), e o relógio avança por {@link MatchSweeper}.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -137,6 +141,23 @@ class MatchSubmissionsIntegrationTest {
     return room();
   }
 
+  private ResultActions result(String token, String id) throws Exception {
+    entityManager.flush();
+    entityManager.clear();
+    return mockMvc.perform(
+        get("/api/v1/matches/{id}/result", id)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
+  }
+
+  private JsonNode finishedResult() throws Exception {
+    return objectMapper.readTree(
+        result(bob, matchId)
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString());
+  }
+
   private static String resultOf(JsonNode match, int player) {
     return match.at("/players/" + player + "/result").asText();
   }
@@ -215,6 +236,17 @@ class MatchSubmissionsIntegrationTest {
     assertThat(match.get("status").asText()).isEqualTo("FINISHED");
     assertThat(resultOf(match, 0)).isEqualTo("DRAW");
     assertThat(resultOf(match, 1)).isEqualTo("DRAW");
+
+    JsonNode result = finishedResult();
+    assertThat(result.get("draw").asBoolean()).isTrue();
+    assertThat(result.get("winnerUserId").isNull()).isTrue();
+    assertThat(result.at("/players/0/testsPassed").asInt()).isZero();
+    assertThat(result.at("/players/0/testsTotal").asInt()).isEqualTo(TESTS);
+    assertThat(result.at("/players/0/timeMillis").isNull()).isTrue();
+    assertThat(result.at("/players/0/submissions/0/status").asText())
+        .isEqualTo("COMPILATION_ERROR");
+    assertThat(result.at("/players/1/testsTotal").isNull()).isTrue();
+    assertThat(result.at("/players/1/submissions")).isEmpty();
   }
 
   @Test
@@ -229,5 +261,77 @@ class MatchSubmissionsIntegrationTest {
 
     assertThat(match.get("status").asText()).isEqualTo("FINISHED");
     assertThat(resultOf(match, 0)).isEqualTo("WIN");
+  }
+
+  @Test
+  void snapshotShouldShowEachPlayersProgress() throws Exception {
+    submission(aliceId, 100, "WRONG_ANSWER", 2);
+    submission(aliceId, 200, null, 0);
+    submission(bobId, 150, "SYSTEM_ERROR", 2);
+
+    JsonNode match = room();
+
+    JsonNode first = match.at("/players/0");
+    assertThat(first.get("testsPassed").asInt()).isEqualTo(2);
+    assertThat(first.get("testsTotal").asInt()).isEqualTo(TESTS);
+    assertThat(Instant.parse(first.get("bestPassedAt").asText()))
+        .isEqualTo(Instant.parse(match.get("startedAt").asText()).plusSeconds(100));
+    assertThat(first.get("lastVerdict").asText()).isEqualTo("WRONG_ANSWER");
+    assertThat(first.get("evaluating").asBoolean()).isTrue();
+    JsonNode second = match.at("/players/1");
+    assertThat(second.get("testsPassed").asInt()).isZero();
+    assertThat(second.get("testsTotal").isNull()).isTrue();
+    assertThat(second.get("bestPassedAt").isNull()).isTrue();
+    assertThat(second.get("lastVerdict").asText()).isEqualTo("SYSTEM_ERROR");
+    assertThat(second.get("evaluating").asBoolean()).isFalse();
+  }
+
+  @Test
+  void resultShouldDetailWinnerTimesAndVerdicts() throws Exception {
+    submission(aliceId, 100, "WRONG_ANSWER", 2);
+    submission(aliceId, 150, "SYSTEM_ERROR", 0);
+    submission(bobId, 300, "ACCEPTED", TESTS);
+    sweep();
+
+    JsonNode result = finishedResult();
+
+    assertThat(result.get("matchId").asText()).isEqualTo(matchId);
+    assertThat(result.get("winnerUserId").asText()).isEqualTo(bobId.toString());
+    assertThat(result.get("draw").asBoolean()).isFalse();
+    assertThat(result.get("finishedAt").isTextual()).isTrue();
+    JsonNode first = result.at("/players/0");
+    assertThat(first.get("userId").asText()).isEqualTo(aliceId.toString());
+    assertThat(first.get("result").asText()).isEqualTo("LOSS");
+    assertThat(first.get("testsPassed").asInt()).isEqualTo(2);
+    assertThat(first.get("timeMillis").asLong()).isEqualTo(100_000);
+    assertThat(first.get("submissions")).hasSize(2);
+    assertThat(first.at("/submissions/0/status").asText()).isEqualTo("WRONG_ANSWER");
+    assertThat(first.at("/submissions/0/elapsedMillis").asLong()).isEqualTo(100_000);
+    assertThat(first.at("/submissions/0/testsPassed").asInt()).isEqualTo(2);
+    assertThat(first.at("/submissions/0/testsTotal").asInt()).isEqualTo(TESTS);
+    assertThat(first.at("/submissions/1/status").asText()).isEqualTo("SYSTEM_ERROR");
+    assertThat(first.at("/submissions/1/testsPassed").isNull()).isTrue();
+    JsonNode second = result.at("/players/1");
+    assertThat(second.get("result").asText()).isEqualTo("WIN");
+    assertThat(second.get("testsPassed").asInt()).isEqualTo(TESTS);
+    assertThat(second.get("timeMillis").asLong()).isEqualTo(300_000);
+    assertThat(result.toString()).doesNotContain("class Main", "sourceCode", "compilerOutput");
+  }
+
+  @Test
+  void resultShouldOnlyExistOnceTheMatchFinished() throws Exception {
+    submission(bobId, 300, null, 0);
+
+    result(alice, matchId).andExpect(status().isConflict());
+  }
+
+  @Test
+  void resultOfAPrivateMatchShouldBeHiddenFromOthers() throws Exception {
+    ArenaTestApi api = new ArenaTestApi(mockMvc, jdbcTemplate);
+    String carol = api.guest("Carol");
+    String privateMatch = api.activeMatch(carol, api.guest("Dave"), "PRIVATE");
+
+    result(alice, privateMatch).andExpect(status().isNotFound());
+    result(carol, privateMatch).andExpect(status().isConflict());
   }
 }

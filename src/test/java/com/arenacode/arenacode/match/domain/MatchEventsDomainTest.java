@@ -25,7 +25,9 @@ class MatchEventsDomainTest {
     match.confirmReady(alice, NOW.plusSeconds(2));
     match.confirmReady(alice, NOW.plusSeconds(3));
     match.confirmReady(bob, NOW.plusSeconds(4));
-    match.recordSubmissionEvaluated(bob, "WRONG_ANSWER", 2, 5, NOW.plusSeconds(60));
+    match.recordSubmissionReceived(bob, NOW.plusSeconds(30));
+    match.recordSubmissionEvaluated(
+        bob, "WRONG_ANSWER", 2, 5, NOW.plusSeconds(30), NOW.plusSeconds(60));
     match.beginFinishing();
     match.finishWithWinner(bob, NOW.plusSeconds(120));
 
@@ -39,14 +41,21 @@ class MatchEventsDomainTest {
             org.assertj.core.groups.Tuple.tuple(3L, MatchEventType.PLAYER_READY, alice),
             org.assertj.core.groups.Tuple.tuple(4L, MatchEventType.PLAYER_READY, bob),
             org.assertj.core.groups.Tuple.tuple(5L, MatchEventType.MATCH_STARTED, null),
-            org.assertj.core.groups.Tuple.tuple(6L, MatchEventType.SUBMISSION_EVALUATED, bob),
-            org.assertj.core.groups.Tuple.tuple(7L, MatchEventType.MATCH_FINISHED, null));
-    assertThat(match.getLastEventSequence()).isEqualTo(7);
+            org.assertj.core.groups.Tuple.tuple(6L, MatchEventType.SUBMISSION_RECEIVED, bob),
+            org.assertj.core.groups.Tuple.tuple(7L, MatchEventType.SUBMISSION_EVALUATED, bob),
+            org.assertj.core.groups.Tuple.tuple(8L, MatchEventType.MATCH_FINISHED, null));
+    assertThat(match.getLastEventSequence()).isEqualTo(8);
     assertThat(events.get(4).payload())
         .isEqualTo(
             new MatchEventPayload.MatchStarted(
                 problemId, NOW.plusSeconds(4), NOW.plusSeconds(4).plus(Duration.ofMinutes(30))));
+    assertThat(events.get(5).payload()).isEqualTo(new MatchEventPayload.SubmissionReceived(bob));
+    assertThat(events.get(5).occurredAt()).isEqualTo(NOW.plusSeconds(30));
     assertThat(events.get(6).payload())
+        .isEqualTo(
+            new MatchEventPayload.SubmissionEvaluated(
+                bob, "WRONG_ANSWER", 2, 5, NOW.plusSeconds(30)));
+    assertThat(events.get(7).payload())
         .isEqualTo(
             new MatchEventPayload.MatchFinished(
                 List.of(
@@ -126,9 +135,29 @@ class MatchEventsDomainTest {
         Match.create(problemId, MatchVisibility.PUBLIC, Duration.ofMinutes(30), alice, NOW);
     match.addPlayer(alice, PlayerSide.PLAYER_ONE, null, NOW);
 
-    assertThatThrownBy(() -> match.recordSubmissionEvaluated(bob, "ACCEPTED", 1, 1, NOW))
+    assertThatThrownBy(() -> match.recordSubmissionEvaluated(bob, "ACCEPTED", 1, 1, NOW, NOW))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> match.recordSubmissionEvaluated(alice, "WRONG_ANSWER", 3, 2, NOW))
+    assertThatThrownBy(() -> match.recordSubmissionEvaluated(alice, "WRONG_ANSWER", 3, 2, NOW, NOW))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void receivedSubmissionShouldOnlyBeRecordedForPlayersOfAnActiveMatch() {
+    Match match =
+        Match.create(problemId, MatchVisibility.PUBLIC, Duration.ofMinutes(30), alice, NOW);
+    match.addPlayer(alice, PlayerSide.PLAYER_ONE, null, NOW);
+    match.addPlayer(bob, PlayerSide.PLAYER_TWO, null, NOW);
+
+    assertThatThrownBy(() -> match.recordSubmissionReceived(alice, NOW))
+        .isInstanceOf(IllegalStateException.class);
+
+    match.confirmReady(alice, NOW);
+    match.confirmReady(bob, NOW);
+    assertThatThrownBy(() -> match.recordSubmissionReceived(UUID.randomUUID(), NOW))
+        .isInstanceOf(IllegalArgumentException.class);
+
+    match.beginFinishing();
+    assertThatThrownBy(() -> match.recordSubmissionReceived(alice, NOW))
+        .isInstanceOf(IllegalStateException.class);
   }
 }

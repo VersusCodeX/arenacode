@@ -1,6 +1,7 @@
 package com.arenacode.arenacode.match.adapter.in.web;
 
 import com.arenacode.arenacode.match.application.MatchLifecycleService;
+import com.arenacode.arenacode.match.application.MatchResultService;
 import com.arenacode.arenacode.match.application.MatchRoomService;
 import com.arenacode.arenacode.match.application.MatchSnapshotService;
 import com.arenacode.arenacode.match.domain.Match;
@@ -32,16 +33,19 @@ public class MatchController {
   private final MatchRoomService matchRoomService;
   private final MatchLifecycleService lifecycleService;
   private final MatchSnapshotService snapshotService;
+  private final MatchResultService resultService;
   private final Clock clock;
 
   public MatchController(
       MatchRoomService matchRoomService,
       MatchLifecycleService lifecycleService,
       MatchSnapshotService snapshotService,
+      MatchResultService resultService,
       Clock clock) {
     this.matchRoomService = matchRoomService;
     this.lifecycleService = lifecycleService;
     this.snapshotService = snapshotService;
+    this.resultService = resultService;
     this.clock = clock;
   }
 
@@ -62,7 +66,13 @@ public class MatchController {
   @GetMapping("/{matchId}")
   public MatchResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID matchId) {
     MatchSnapshotService.MatchSnapshot snapshot = snapshotService.snapshot(matchId, userId(jwt));
-    return MatchResponse.from(snapshot.match(), clock.instant(), snapshot.testsPassed());
+    return MatchResponse.from(snapshot.match(), clock.instant(), snapshot.progress());
+  }
+
+  /** Resultado final da partida encerrada ({@code FINISHED}); antes disso, {@code 409}. */
+  @GetMapping("/{matchId}/result")
+  public MatchResultResponse result(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID matchId) {
+    return MatchResultResponse.from(resultService.result(matchId, userId(jwt)));
   }
 
   @PostMapping("/{matchId}/join")

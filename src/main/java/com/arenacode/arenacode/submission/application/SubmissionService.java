@@ -77,13 +77,16 @@ public class SubmissionService {
             command.sourceCode(),
             command.idempotencyKey(),
             now);
+    Submission saved;
     try {
-      return new SubmissionReceipt(submissionRepository.save(submission), true);
+      saved = submissionRepository.save(submission);
     } catch (DataIntegrityViolationException e) {
       // Duas requisições simultâneas com a mesma chave: a outra venceu e o cliente pode repetir.
       throw new ConflictException(
           "A submission with this Idempotency-Key was created concurrently; retry the request");
     }
+    matchGate.recordSubmissionReceived(command.matchId(), command.userId(), now);
+    return new SubmissionReceipt(saved, true);
   }
 
   /**

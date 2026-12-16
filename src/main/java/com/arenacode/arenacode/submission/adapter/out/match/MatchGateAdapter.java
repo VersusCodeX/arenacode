@@ -1,5 +1,6 @@
 package com.arenacode.arenacode.submission.adapter.out.match;
 
+import com.arenacode.arenacode.match.application.MatchLifecycleService;
 import com.arenacode.arenacode.match.application.MatchParticipationQuery;
 import com.arenacode.arenacode.submission.application.MatchGate;
 import java.time.Instant;
@@ -12,9 +13,12 @@ import org.springframework.stereotype.Component;
 class MatchGateAdapter implements MatchGate {
 
   private final MatchParticipationQuery participationQuery;
+  private final MatchLifecycleService lifecycleService;
 
-  MatchGateAdapter(MatchParticipationQuery participationQuery) {
+  MatchGateAdapter(
+      MatchParticipationQuery participationQuery, MatchLifecycleService lifecycleService) {
     this.participationQuery = participationQuery;
+    this.lifecycleService = lifecycleService;
   }
 
   @Override
@@ -28,5 +32,10 @@ class MatchGateAdapter implements MatchGate {
                     participation.privateMatch(),
                     participation.player(),
                     participation.acceptingSubmissions()));
+  }
+
+  @Override
+  public void recordSubmissionReceived(UUID matchId, UUID userId, Instant submittedAt) {
+    lifecycleService.onSubmissionReceived(matchId, userId, submittedAt);
   }
 }

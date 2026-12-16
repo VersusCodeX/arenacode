@@ -63,6 +63,7 @@ class SubmissionEvaluatedListener implements MessageListener {
           evaluated.status().name(),
           evaluated.testsPassed(),
           evaluated.testsTotal(),
+          evaluated.submittedAt(),
           evaluated.accepted());
       lifecycleService.finishIfSettled(evaluated.matchId());
     } catch (RuntimeException e) {
