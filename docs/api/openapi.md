@@ -115,6 +115,7 @@ Exigem `Authorization: Bearer <token>`; usuários cadastrados e convidados (`POS
 | `POST /api/v1/matches/{id}/join` | Entra na sala como `PLAYER_TWO`. Sala privada exige `{"inviteToken": "..."}`. Repetir a entrada de quem já é jogador devolve a sala sem mudanças. | `200` |
 | `POST /api/v1/matches/{id}/invitations` | Revoga o convite pendente e gera outro (só jogadores de sala privada aguardando oponente). | `201` |
 | `POST /api/v1/matches/{id}/ready` | Confirma que o jogador está pronto. Com os dois prontos, a partida inicia (`ACTIVE`). Repetir a confirmação devolve a partida sem mudanças. | `200` |
+| `GET /api/v1/matches/{id}/problem` | Enunciado do problema da partida, a partir do início (`ACTIVE`, `FINISHING` ou `FINISHED`). Mesma regra de acesso do `GET /api/v1/matches/{id}`. | `200` |
 | `GET /api/v1/matches/{id}/result` | Resultado final da partida `FINISHED`: vencedor ou empate e o desempenho de cada jogador. Mesma regra de acesso do `GET /api/v1/matches/{id}`. | `200` |
 
 **Criação de sala privada:**
@@ -165,8 +166,32 @@ Exigem `Authorization: Bearer <token>`; usuários cadastrados e convidados (`POS
 | `400` | `visibility` ausente ou diferente de `PUBLIC`/`PRIVATE`. |
 | `401` | Sem token ou token inválido. |
 | `404` | Sala inexistente; sala privada acessada por quem não é jogador ou com convite inválido, usado, expirado ou de outra sala. A resposta não revela se a sala existe. |
-| `409` | Sala cheia ou fora de `WAITING_FOR_PLAYERS`; usuário já está em outra partida em andamento; alteração concorrente da sala; `ready` antes de haver oponente, depois do início da partida ou por quem não é jogador de sala pública; `result` de partida que não está `FINISHED`. |
+| `409` | Sala cheia ou fora de `WAITING_FOR_PLAYERS`; usuário já está em outra partida em andamento; alteração concorrente da sala; `ready` antes de haver oponente, depois do início da partida ou por quem não é jogador de sala pública; `problem` antes do início; `result` de partida que não está `FINISHED`. |
 | `422` | Não há problema publicado disponível para partidas. |
+
+**Enunciado do problema:**
+
+```json
+// GET /api/v1/matches/{id}/problem
+{
+  "problemId": "b7a0...",
+  "title": "Soma de dois",
+  "statement": "Some dois inteiros.",
+  "inputSpecification": "Dois inteiros a e b.",
+  "outputSpecification": "A soma a + b.",
+  "constraintsDescription": "-10^9 <= a, b <= 10^9",
+  "difficulty": "EASY",
+  "timeLimitMs": 1000,
+  "memoryLimitKb": 131072,
+  "examples": [{"input": "1 2", "output": "3"}]
+}
+```
+
+- Antes do início, e em salas `CANCELLED` ou `EXPIRED`, responde `409`: os dois jogadores recebem o problema ao mesmo tempo, quando o tempo começa a correr (RF03.2). Continua disponível depois do fim, para a tela de resultado.
+- `examples`: só os casos `PUBLIC` habilitados, na ordem do problema. Casos privados e desabilitados nunca aparecem.
+- Sem tags: elas poderiam entregar a técnica da solução.
+- Não há catálogo público de problemas: com poucos problemas na Fase 1, os jogadores poderiam estudá-los antes da partida.
+- Se o problema for arquivado durante a partida, ele continua disponível para ela; arquivar só o tira de sorteios futuros.
 
 **Resultado final:**
 
