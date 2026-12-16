@@ -61,7 +61,7 @@ Lidas somente pelo worker (perfil `worker`). Lista completa em [sandbox.md](sand
 | Variável | Descrição | Exemplo | Obrigatório |
 |-----------|------------|---------|------------|
 | `APP_SANDBOX_DOCKER_COMMAND` | Executável do CLI do Docker | `docker` | Não (padrão: docker) |
-| `APP_SANDBOX_JAVA21_IMAGE` | Imagem pré-aprovada de Java 21 | `arenacode-sandbox-java21:1` | Não (padrão: arenacode-sandbox-java21:1) |
+| `APP_SANDBOX_JAVA21_IMAGE` | Imagem pré-aprovada de Java 21 | `arenacode-sandbox-java21:2` | Não (padrão: arenacode-sandbox-java21:2) |
 
 ## Desenvolvimento
 

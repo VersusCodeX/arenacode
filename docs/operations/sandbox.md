@@ -15,14 +15,16 @@ Código: porta `SandboxClient` e `SubmissionJudge` em `submission/application`, 
 
 ## Imagem
 
-Cada linguagem tem uma imagem pré-aprovada, listada em `app.sandbox.languages`. O worker nunca usa outra imagem nem aceita comandos do cliente. Na Fase 1 só existe `arenacode-sandbox-java21:1` ([sandbox/java21](../../sandbox/java21)), baseada em `eclipse-temurin:21-jdk`, com usuário `10001` sem privilégios.
+Cada linguagem tem uma imagem pré-aprovada, listada em `app.sandbox.languages`. O worker nunca usa outra imagem nem aceita comandos do cliente. Na Fase 1 só existe `arenacode-sandbox-java21:2` ([sandbox/java21](../../sandbox/java21)), baseada em `eclipse-temurin:21-jdk`, com usuário `10001` sem privilégios.
 
 | Script | Entrada (`stdin`) | Saída |
 |---|---|---|
-| `/opt/judge/compile` | `tar` com `Main.java` | `stdout`: o programa (jar). Código 0 = compilou; 1 = erro de compilação, com o diagnóstico em `stderr` |
+| `/opt/judge/compile` | `tar` com `Main.java` | `stdout`: o programa (jar). Código 0 = compilou; 65 = erro de compilação, com o diagnóstico em `stderr`; outro = falha do sandbox |
 | `/opt/judge/run <timeout_ms> <memory_kb> <stderr_limit>` | `tar` com `program.jar` e `input` | `stdout`: a saída do programa. `stderr`: o erro do programa, truncado, e uma última linha `ARENACODE-RESULT` com código de saída, tempo, memória, timeout e falta de memória |
 
 Antes de escrever a linha `ARENACODE-RESULT`, o script mata qualquer processo deixado pelo programa. Um programa só conseguiria forjar essa linha contra si mesmo: o veredicto depende da saída comparada no worker e do prazo imposto por fora.
+
+O erro de compilação usa o código 65, e não 1, porque o CLI do Docker também sai com 1 quando não alcança o daemon (socket sem permissão, por exemplo). Assim uma falha de infraestrutura não aparece para o jogador como erro de compilação.
 
 Para montar a imagem: `./gradlew buildSandboxImage`. A tag precisa ser a mesma de `app.sandbox.languages.JAVA_21.image`.
 
@@ -48,6 +50,7 @@ Para montar a imagem: `./gradlew buildSandboxImage`. A tag precisa ser a mesma d
 | Código de saída diferente de 0 (exceção, `System.exit`, rede, escrita fora de `/sandbox`) | `RUNTIME_ERROR` |
 | Saída diferente da esperada | `WRONG_ANSWER` |
 | Saída igual à esperada | `ACCEPTED` |
+| Falha do próprio sandbox (Docker inacessível, imagem ausente) | a submissão volta à fila; depois de 3 tentativas, `SYSTEM_ERROR` |
 
 - **Comparação:** ignora espaços no fim de cada linha, `\r\n` versus `\n` e linhas vazias no fim. O resto precisa ser idêntico.
 - **Veredicto da submissão:** o do primeiro caso que falhou, pela ordem, ou `ACCEPTED`. O tempo e a memória da submissão são os maiores entre os casos.
@@ -63,7 +66,7 @@ No `docker-compose.yml`, o serviço `worker` (estágio `worker` do `Dockerfile`,
 
 - **Permissão:** o usuário da imagem não é root; o compose o põe no grupo dono do socket (`group_add: ${DOCKER_GID}`). O `start.sh` detecta esse grupo; sem ele, use `DOCKER_GID` no `.env` (`stat -c %g /var/run/docker.sock`).
 - **Risco:** acesso ao socket do Docker equivale a root no host. Isso vale para o processo do worker, não para o código do usuário, que roda nos containers isolados descritos acima. Aceitável no ambiente local e na Fase 1; um host dedicado ao worker, ou um runtime como gVisor, fica para quando houver deploy (ADR 0005).
-- **Imagem do sandbox:** precisa existir no Docker do host. O `start.sh` a constrói; manualmente: `docker build -t arenacode-sandbox-java21:1 sandbox/java21`.
+- **Imagem do sandbox:** precisa existir no Docker do host. O `start.sh` a constrói; manualmente: `docker build -t arenacode-sandbox-java21:2 sandbox/java21`.
 - **Saúde:** o worker não tem HTTP. Ele toca `/tmp/arenacode-worker.alive` a cada 10 s, e o `HEALTHCHECK` da imagem falha se o arquivo ficar mais de 60 s sem mudar.
 
 ## Configuração (`app.sandbox.*`)
@@ -71,7 +74,7 @@ No `docker-compose.yml`, o serviço `worker` (estágio `worker` do `Dockerfile`,
 | Propriedade | Padrão | Descrição |
 |---|---|---|
 | `docker-command` (`APP_SANDBOX_DOCKER_COMMAND`) | `docker` | Executável do CLI do Docker |
-| `languages.JAVA_21.image` (`APP_SANDBOX_JAVA21_IMAGE`) | `arenacode-sandbox-java21:1` | Imagem pré-aprovada |
+| `languages.JAVA_21.image` (`APP_SANDBOX_JAVA21_IMAGE`) | `arenacode-sandbox-java21:2` | Imagem pré-aprovada |
 | `languages.JAVA_21.startup-allowance` | `1s` | Folga somada ao tempo-limite do problema |
 | `languages.JAVA_21.memory-overhead` | `256MB` | Memória do container além do heap |
 | `cpus` / `pids-limit` | `1` / `128` | CPU e processos por container |

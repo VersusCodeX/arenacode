@@ -39,6 +39,13 @@ public class DockerSandboxClient implements SandboxClient {
   private static final String RUN = "/opt/judge/run";
   private static final String TMP_SIZE = "16m";
   private static final int DOCKER_ERROR = 125;
+
+  /**
+   * Saída do script de compilação para erro de compilação. Não é 1 porque o CLI do Docker também
+   * sai com 1 quando não alcança o daemon, e isso é falha do sandbox (issue #66).
+   */
+  static final int COMPILATION_FAILED = 65;
+
   private static final int KILLED = 137;
 
   private final SandboxProperties properties;
@@ -87,7 +94,7 @@ public class DockerSandboxClient implements SandboxClient {
         }
         yield CompilationOutcome.succeeded(new CompiledProgram(run.stdout()), diagnostics);
       }
-      case 1 -> CompilationOutcome.failed(diagnostics);
+      case COMPILATION_FAILED -> CompilationOutcome.failed(diagnostics);
       default -> throw failure("Compilation", run);
     };
   }

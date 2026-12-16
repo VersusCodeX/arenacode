@@ -64,7 +64,7 @@ app:
     docker-command: ${APP_SANDBOX_DOCKER_COMMAND:docker}
     languages:
       JAVA_21:
-        image: ${APP_SANDBOX_JAVA21_IMAGE:arenacode-sandbox-java21:1}
+        image: ${APP_SANDBOX_JAVA21_IMAGE:arenacode-sandbox-java21:2}
         source-file: Main.java
   # Worker de execucao (ADR 0006, #40), somente no perfil worker. Demais valores tem padrao em
   # WorkerProperties (docs/operations/configuration.md).
