@@ -39,8 +39,8 @@ export DOCKER_GID="${DOCKER_GID:-0}"
 
 # Imagem do sandbox (ADR 0005): o worker cria um container dela para cada compilacao e caso de
 # teste. A tag e a de app.sandbox.languages.JAVA_21.image.
-echo "Construindo a imagem do sandbox (arenacode-sandbox-java21:1)..."
-docker build -q -t arenacode-sandbox-java21:1 sandbox/java21 >/dev/null \
+echo "Construindo a imagem do sandbox (arenacode-sandbox-java21:2)..."
+docker build -q -t arenacode-sandbox-java21:2 sandbox/java21 >/dev/null \
   || fail "Nao foi possivel construir a imagem do sandbox (sandbox/java21)."
 
 echo "Subindo app, worker, PostgreSQL, Redis e RabbitMQ (aguardando ate ${WAIT_TIMEOUT}s pelos health checks)..."

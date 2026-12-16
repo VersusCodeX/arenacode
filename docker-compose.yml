@@ -34,7 +34,7 @@ services:
   # Worker de execucao (ADR 0006, #40): consome a fila de submissoes e roda o codigo no sandbox.
   # Usa o Docker do host pelo socket montado abaixo, o que equivale a acesso de root ao host:
   # aceitavel no ambiente local e na Fase 1 (docs/operations/sandbox.md). A imagem do sandbox
-  # (arenacode-sandbox-java21:1) precisa existir no host; o start.sh a constroi.
+  # (arenacode-sandbox-java21:2) precisa existir no host; o start.sh a constroi.
   worker:
     build:
       context: .

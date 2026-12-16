@@ -30,8 +30,8 @@ if not exist .env (
 
 rem Imagem do sandbox (ADR 0005): o worker cria um container dela para cada compilacao e caso de
 rem teste. No Docker Desktop o socket do Docker e do root, entao DOCKER_GID fica no padrao 0.
-echo Construindo a imagem do sandbox (arenacode-sandbox-java21:1)...
-docker build -q -t arenacode-sandbox-java21:1 sandbox\java21 >nul
+echo Construindo a imagem do sandbox (arenacode-sandbox-java21:2)...
+docker build -q -t arenacode-sandbox-java21:2 sandbox\java21 >nul
 if errorlevel 1 (
   echo ERRO: Nao foi possivel construir a imagem do sandbox ^(sandbox\java21^).
   exit /b 1

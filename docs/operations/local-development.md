@@ -51,12 +51,12 @@ Com os scripts de start (recomendado):
 start.bat         # Windows
 ```
 
-Os scripts verificam se o Docker está disponível, criam o `.env` a partir do `.env.example` quando ele não existe (nunca sobrescrevem), constroem a imagem do sandbox (`arenacode-sandbox-java21:1`), detectam o grupo do socket do Docker para o worker (`DOCKER_GID`, só no `start.sh`), sobem os serviços com `docker compose up -d --build --wait`, aguardam os health checks (padrão de 300 s, ajustável com a variável `WAIT_TIMEOUT`) e exibem as URLs. As migrations Flyway são aplicadas na inicialização da aplicação, que só fica saudável depois delas. Se algum serviço não ficar saudável, o script mostra o estado dos containers e as últimas linhas do log da aplicação e termina com erro.
+Os scripts verificam se o Docker está disponível, criam o `.env` a partir do `.env.example` quando ele não existe (nunca sobrescrevem), constroem a imagem do sandbox (`arenacode-sandbox-java21:2`), detectam o grupo do socket do Docker para o worker (`DOCKER_GID`, só no `start.sh`), sobem os serviços com `docker compose up -d --build --wait`, aguardam os health checks (padrão de 300 s, ajustável com a variável `WAIT_TIMEOUT`) e exibem as URLs. As migrations Flyway são aplicadas na inicialização da aplicação, que só fica saudável depois delas. Se algum serviço não ficar saudável, o script mostra o estado dos containers e as últimas linhas do log da aplicação e termina com erro.
 
 Ou manualmente (no Linux, informe o grupo do socket do Docker para o worker):
 
 ```bash
-docker build -t arenacode-sandbox-java21:1 sandbox/java21
+docker build -t arenacode-sandbox-java21:2 sandbox/java21
 DOCKER_GID=$(stat -c %g /var/run/docker.sock) docker compose up -d
 docker compose ps
 ```
@@ -143,7 +143,7 @@ Abra também o Swagger UI em <http://localhost:8080/swagger-ui.html>.
 Para avaliar submissões, rode também o worker num terceiro terminal (precisa de Docker e da imagem do sandbox):
 
 ```bash
-docker build -t arenacode-sandbox-java21:1 sandbox/java21
+docker build -t arenacode-sandbox-java21:2 sandbox/java21
 SPRING_PROFILES_ACTIVE=dev,worker ./gradlew bootRun
 ```
 

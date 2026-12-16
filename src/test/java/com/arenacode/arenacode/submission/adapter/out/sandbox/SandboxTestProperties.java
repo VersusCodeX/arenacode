@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.source.MapConfigurationProper
 final class SandboxTestProperties {
 
   static final String JAVA21_IMAGE =
-      System.getProperty("arenacode.sandbox.java21.image", "arenacode-sandbox-java21:1");
+      System.getProperty("arenacode.sandbox.java21.image", "arenacode-sandbox-java21:2");
 
   private SandboxTestProperties() {}
 

@@ -77,7 +77,7 @@ tasks.named<Test>("test") {
 
 // Sandbox de execucao (#39): imagem pre-aprovada e testes que precisam de Docker.
 // A tag precisa ser a mesma de app.sandbox.languages.JAVA_21.image (application.yaml).
-val sandboxJava21Image = "arenacode-sandbox-java21:1"
+val sandboxJava21Image = "arenacode-sandbox-java21:2"
 
 val buildSandboxImage = tasks.register<Exec>("buildSandboxImage") {
     group = "sandbox"
