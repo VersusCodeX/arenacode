@@ -64,6 +64,9 @@ class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer {
         .enableSimpleBroker("/topic")
         .setHeartbeatValue(new long[] {heartbeat, heartbeat})
         .setTaskScheduler(heartbeatScheduler);
+    // O canal de saída usa um pool de threads: sem isso, duas mensagens para a mesma sessão podem
+    // trocar de lugar e o cliente veria a sequência dos eventos fora de ordem (issue #64).
+    registry.setPreservePublishOrder(true);
   }
 
   @Override
