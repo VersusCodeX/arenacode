@@ -46,6 +46,64 @@ Endpoint de demonstracao de validacao de entrada.
 - `204 No Content`: Payload valido.
 - `400 Bad Request` (Problem Details): Payload invalido.
 
+## Administração de problemas (`/api/v1/admin/problems`)
+
+Só `ADMIN` e `MODERATOR` (RF02). Sem token: `401`; convidado ou `USER`: `403`. O primeiro administrador vem de `APP_ADMIN_EMAILS` ([configuration.md](../operations/configuration.md#administradores)). As respostas trazem os casos de teste privados e nunca vão a jogadores.
+
+| Método e rota | Descrição | Sucesso |
+|---|---|---|
+| `POST /api/v1/admin/problems` | Cria o problema em `DRAFT`. | `201` + `Location` |
+| `GET /api/v1/admin/problems?status=&page=&size=` | Lista resumida (sem enunciado nem casos), da alteração mais recente para a mais antiga. `size` de 1 a 100, padrão 20. | `200` |
+| `GET /api/v1/admin/problems/{id}` | Problema completo, com todos os casos de teste. | `200` |
+| `PUT /api/v1/admin/problems/{id}` | Substitui detalhes, especificações, limites e tags. Exige a `version` lida. O slug não muda. | `200` |
+| `POST /api/v1/admin/problems/{id}/test-cases` | Acrescenta um caso habilitado no fim da ordem. | `201` |
+| `PUT /api/v1/admin/problems/{id}/test-cases/{testCaseId}` | Altera o caso; `enabled` opcional habilita ou desabilita. | `200` |
+| `DELETE /api/v1/admin/problems/{id}/test-cases/{testCaseId}` | Remove o caso e renumera os seguintes. | `200` |
+| `POST /api/v1/admin/problems/{id}/publish` | `DRAFT` → `PUBLISHED`: entra no sorteio de partidas. | `200` |
+| `POST /api/v1/admin/problems/{id}/archive` | Arquiva: sai do sorteio e não pode mais ser alterado. | `200` |
+
+Toda operação de escrita devolve o problema completo, como o `GET /{id}`.
+
+**Criação:**
+
+```json
+// POST /api/v1/admin/problems
+{
+  "slug": "soma-de-dois",
+  "title": "Soma de dois",
+  "statement": "Some dois inteiros.",
+  "inputSpecification": "Dois inteiros a e b.",
+  "outputSpecification": "A soma a + b.",
+  "constraintsDescription": "-10^9 <= a, b <= 10^9",
+  "difficulty": "EASY",
+  "timeLimitMs": 1000,
+  "memoryLimitKb": 131072,
+  "tags": ["math"]
+}
+```
+
+- `slug`: kebab-case minúsculo, único, até 120 caracteres. `title` até 150. `difficulty`: `EASY`, `MEDIUM`, `HARD` ou `EXPERT`.
+- Limites opcionais na criação: padrão 2000 ms e 262144 KB; aceitos de 100 a 60000 ms e de 16384 a 2097152 KB.
+- `tags`: até 20 nomes; as que não existem são criadas. Nomes iguais sem diferença de maiúsculas contam como um só.
+- **Caso de teste:** `{"input", "expectedOutput", "visibility", "weight", "enabled"}`. `visibility` `PUBLIC` vira exemplo para o jogador; `PRIVATE` só é usado no julgamento. `weight` de 1 a 100, padrão 1. Entrada e saída esperada até 1 MiB cada.
+- **Edição concorrente:** o `PUT` do problema leva a `version` do último `GET`; se outra pessoa alterou o problema depois, `409`.
+
+**Regras:**
+
+- Publicar exige ao menos um caso `PUBLIC` e um `PRIVATE` habilitados.
+- Problema publicado continua editável, mas sempre com ao menos um caso privado habilitado. A mudança vale para as avaliações seguintes, inclusive em partidas em andamento.
+- Problema arquivado não muda mais. Não há exclusão de problema: partidas e submissões o referenciam.
+
+**Erros:**
+
+| Código | Quando |
+|---|---|
+| `400` | Corpo inválido: campo obrigatório ausente, slug fora do formato, `page`/`size` fora da faixa. |
+| `401` / `403` | Sem token / sem papel `ADMIN` ou `MODERATOR`. |
+| `404` | Problema ou caso de teste inexistente. |
+| `409` | Slug já usado; problema arquivado; publicar o que não é `DRAFT`; `version` desatualizada. |
+| `422` | Regra violada: limites fora da faixa, publicar sem os casos exigidos, deixar um problema publicado sem caso privado habilitado. |
+
 ## Salas 1v1 (`/api/v1/matches`)
 
 Exigem `Authorization: Bearer <token>`; usuários cadastrados e convidados (`POST /api/v1/auth/guest`) podem usar. Regras em `docs/requirements.md` (RF03).

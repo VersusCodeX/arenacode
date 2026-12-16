@@ -1,6 +1,7 @@
 package com.arenacode.arenacode.config;
 
 import com.arenacode.arenacode.identity.application.WebSocketTokenService;
+import com.arenacode.arenacode.identity.config.CustomJwtAuthenticationConverter;
 import com.arenacode.arenacode.identity.config.JwtConfig;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.JWKSet;
@@ -34,7 +35,9 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfiguration {
 
   @Bean
-  SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+  SecurityFilterChain securityFilterChain(
+      HttpSecurity http, CustomJwtAuthenticationConverter jwtAuthenticationConverter)
+      throws Exception {
     return http.csrf(csrf -> csrf.disable())
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -57,9 +60,14 @@ public class SecurityConfiguration {
                     .permitAll()
                     .requestMatchers("/api/v1/me")
                     .authenticated()
+                    // Gestão de conteúdo: só ADMIN e MODERATOR (RF02, issue #25).
+                    .requestMatchers("/api/v1/admin/**")
+                    .hasAnyRole("ADMIN", "MODERATOR")
                     .anyRequest()
                     .authenticated())
-        .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> {}))
+        // Papéis da claim "roles" viram autoridades ROLE_*.
+        .oauth2ResourceServer(
+            oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
         .build();
   }
 
