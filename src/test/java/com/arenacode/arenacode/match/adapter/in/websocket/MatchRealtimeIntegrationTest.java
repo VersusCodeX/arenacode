@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -32,6 +33,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.messaging.converter.SimpleMessageConverter;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessageType;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.messaging.simp.broker.AbstractBrokerMessageHandler;
 import org.springframework.messaging.simp.broker.SimpleBrokerMessageHandler;
 import org.springframework.messaging.simp.stomp.StompFrameHandler;
@@ -58,6 +60,7 @@ class MatchRealtimeIntegrationTest {
   @LocalServerPort private int port;
   @Autowired private MockMvc mockMvc;
   @Autowired private JdbcTemplate jdbcTemplate;
+  @Autowired private SimpMessagingTemplate messagingTemplate;
 
   @Autowired
   @Qualifier("simpleBrokerMessageHandler")
@@ -168,6 +171,27 @@ class MatchRealtimeIntegrationTest {
                 Long.class,
                 matchId))
         .containsExactly(1L, 2L, 3L, 4L, 5L);
+  }
+
+  @Test
+  void messagesShouldReachEachSessionInPublishOrder() throws Exception {
+    // O canal de saída do broker usa um pool de threads; sem preservePublishOrder, mensagens
+    // seguidas para a mesma sessão trocavam de lugar (issue #64).
+    Guest alice = guest("Alice");
+    String matchId = createRoom(alice, "PUBLIC").at("/match/id").asText();
+    Subscription events = subscribe(connect(handshakeToken(alice.accessToken())), matchId);
+    awaitSubscribers(matchId, 1);
+
+    int count = 500;
+    for (int i = 1; i <= count; i++) {
+      Object payload = Map.of("sequence", i);
+      messagingTemplate.convertAndSend(MatchTopics.PREFIX + matchId, payload);
+    }
+
+    assertThat(events.take(count))
+        .extracting(event -> event.get("sequence").asInt())
+        .isSorted()
+        .doesNotHaveDuplicates();
   }
 
   @Test
