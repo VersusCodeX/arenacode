@@ -37,6 +37,10 @@ app:
     secret: ${JWT_SECRET:insecure-dev-only-secret-do-not-use-in-production}
     issuer: ${APP_JWT_ISSUER:arenacode.dev}
     access-token-ttl: 15m
+  # Contas que recebem ADMIN na inicializacao (issue #25), por e-mail, separadas por virgula.
+  # Precisam estar cadastradas; vazio desativa.
+  admin:
+    emails: ${APP_ADMIN_EMAILS:}
   # Partidas (RF03). Valores padrao; sobrescreva por variavel de ambiente quando necessario.
   match:
     default-duration: ${APP_MATCH_DEFAULT_DURATION:30m}

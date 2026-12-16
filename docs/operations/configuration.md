@@ -8,6 +8,18 @@
 | `APP_JWT_ISSUER` | Issuer do token JWT | `arenacode.dev` | Não (padrão: arenacode.dev) |
 | `app.jwt.access-token-ttl` | TTL do access token | `15m` | Não (padrão: 15 min) |
 
+## Administradores
+
+Gestão de problemas (`/api/v1/admin/**`) exige `ADMIN` ou `MODERATOR`. Para ter o primeiro administrador num ambiente novo, liste o e-mail em `APP_ADMIN_EMAILS`.
+
+| Variável | Descrição | Exemplo | Obrigatório |
+|-----------|------------|---------|------------|
+| `APP_ADMIN_EMAILS` | E-mails de contas já cadastradas que recebem `ADMIN` quando a API sobe, separados por vírgula | `ana@exemplo.com` | Não (padrão: vazio, nada é concedido) |
+
+- A concessão roda a cada inicialização e é idempotente; nunca cria contas, nunca remove papéis e ignora convidados.
+- Cadastre a conta antes (`POST /api/v1/auth/register`) e reinicie a API. O papel entra no token no login: entre de novo depois da concessão.
+- O log mostra só quantas contas foram promovidas e quantos e-mails não têm conta, sem os e-mails.
+
 ## WebSocket
 
 | Variável | Descrição | Exemplo | Obrigatório |

@@ -19,6 +19,8 @@ services:
       DATABASE_USERNAME: ${POSTGRES_USER:-arenacode}
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-password}
       JWT_SECRET: ${JWT_SECRET:-insecure-dev-only-secret-do-not-use-in-production}
+      # Contas que recebem ADMIN na inicializacao (issue #25); vazio desativa.
+      APP_ADMIN_EMAILS: ${APP_ADMIN_EMAILS:-}
       # Redis: avisos de resultado do worker (ADR 0006). RabbitMQ ainda nao e usado (Fase 2).
       REDIS_HOST: redis
       REDIS_PORT: 6379
