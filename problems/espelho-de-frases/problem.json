@@ -1,0 +1,23 @@
+{
+  "slug": "espelho-de-frases",
+  "title": "Espelho de frases",
+  "difficulty": "EASY",
+  "tags": ["strings"],
+  "timeLimitMs": 2000,
+  "memoryLimitKb": 262144,
+  "inputSpecification": "A primeira linha contém um inteiro T, o número de frases. Cada uma das T linhas seguintes contém uma frase.",
+  "outputSpecification": "Para cada frase, na ordem da entrada, uma linha com SIM se ela é espelhada ou NAO caso contrário.",
+  "constraintsDescription": "1 ≤ T ≤ 1000; cada frase tem de 1 a 500 caracteres ASCII imprimíveis (códigos 32 a 126) e não começa nem termina com espaço.",
+  "tests": [
+    {"name": "01", "visibility": "PUBLIC", "small": true},
+    {"name": "02", "visibility": "PUBLIC", "small": true},
+    {"name": "03", "visibility": "PRIVATE", "small": true},
+    {"name": "04", "visibility": "PRIVATE", "small": true},
+    {"name": "05", "visibility": "PRIVATE", "small": true},
+    {"name": "06", "visibility": "PRIVATE", "small": true, "generator": "6 50 40 mix"},
+    {"name": "07", "visibility": "PRIVATE", "small": true, "generator": "7 300 120 mix"},
+    {"name": "08", "visibility": "PRIVATE", "small": true, "generator": "8 1000 500 mix"},
+    {"name": "09", "visibility": "PRIVATE", "small": true, "generator": "9 1000 500 palin"},
+    {"name": "10", "visibility": "PRIVATE", "small": true, "generator": "10 1000 500 near"}
+  ]
+}

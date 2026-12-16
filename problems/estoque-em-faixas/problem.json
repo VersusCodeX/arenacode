@@ -1,0 +1,22 @@
+{
+  "slug": "estoque-em-faixas",
+  "title": "Estoque em faixas",
+  "difficulty": "MEDIUM",
+  "tags": ["somas de prefixo", "vetor de diferenças"],
+  "timeLimitMs": 2000,
+  "memoryLimitKb": 262144,
+  "inputSpecification": "A primeira linha contém três inteiros N, M e Q. Cada uma das M linhas seguintes descreve uma entrega com três inteiros L, R e V. Cada uma das Q linhas seguintes descreve uma pergunta com dois inteiros L e R.",
+  "outputSpecification": "Para cada pergunta, na ordem da entrada, uma linha com o total de caixas nas prateleiras de L a R.",
+  "constraintsDescription": "1 ≤ N ≤ 1000000; 1 ≤ M, Q ≤ 20000; 1 ≤ L ≤ R ≤ N; 1 ≤ V ≤ 10000.",
+  "tests": [
+    {"name": "01", "visibility": "PUBLIC", "small": true},
+    {"name": "02", "visibility": "PRIVATE", "small": true},
+    {"name": "03", "visibility": "PRIVATE", "small": true},
+    {"name": "04", "visibility": "PRIVATE", "small": true},
+    {"name": "05", "visibility": "PRIVATE", "small": true, "generator": "5 10 8 8 random"},
+    {"name": "06", "visibility": "PRIVATE", "small": true, "generator": "6 300 200 200 random"},
+    {"name": "07", "visibility": "PRIVATE", "small": true, "generator": "7 3000 1000 1000 random"},
+    {"name": "08", "visibility": "PRIVATE", "small": false, "generator": "8 1000000 20000 20000 random"},
+    {"name": "09", "visibility": "PRIVATE", "small": false, "generator": "9 1000000 20000 20000 max"}
+  ]
+}

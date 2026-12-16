@@ -4,3 +4,4 @@
 *.sh text eol=lf
 /sandbox/*/compile text eol=lf
 /sandbox/*/run text eol=lf
+/problems/** text eol=lf

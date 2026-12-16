@@ -1,0 +1,24 @@
+{
+  "slug": "janela-de-energia",
+  "title": "Janela de energia",
+  "difficulty": "MEDIUM",
+  "tags": ["dois ponteiros", "janela deslizante"],
+  "timeLimitMs": 2000,
+  "memoryLimitKb": 262144,
+  "inputSpecification": "A primeira linha contém dois inteiros N e B. A segunda linha contém N inteiros a_1, a_2, ..., a_N, o consumo de cada minuto.",
+  "outputSpecification": "Uma linha com dois inteiros: o tamanho do maior intervalo e o minuto em que ele começa (os minutos são numerados a partir de 1). Se nenhum intervalo couber, imprima 0 0.",
+  "constraintsDescription": "1 ≤ N ≤ 100000; 0 ≤ a_i ≤ 10000; 0 ≤ B ≤ 10^9.",
+  "tests": [
+    {"name": "01", "visibility": "PUBLIC", "small": true},
+    {"name": "02", "visibility": "PUBLIC", "small": true},
+    {"name": "03", "visibility": "PRIVATE", "small": true},
+    {"name": "04", "visibility": "PRIVATE", "small": true},
+    {"name": "05", "visibility": "PRIVATE", "small": true},
+    {"name": "06", "visibility": "PRIVATE", "small": true, "generator": "6 30 10 30"},
+    {"name": "07", "visibility": "PRIVATE", "small": true, "generator": "7 1000 100 20"},
+    {"name": "08", "visibility": "PRIVATE", "small": true, "generator": "8 3000 3 0"},
+    {"name": "09", "visibility": "PRIVATE", "small": false, "generator": "9 100000 10000 50"},
+    {"name": "10", "visibility": "PRIVATE", "small": false, "generator": "10 100000 3 90"},
+    {"name": "11", "visibility": "PRIVATE", "small": true, "generator": "11 100000 10000 100"}
+  ]
+}

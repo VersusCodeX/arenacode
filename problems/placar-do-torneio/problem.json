@@ -1,0 +1,26 @@
+{
+  "slug": "placar-do-torneio",
+  "title": "Placar do torneio",
+  "difficulty": "EASY",
+  "tags": ["implementação", "tabela hash"],
+  "timeLimitMs": 2000,
+  "memoryLimitKb": 262144,
+  "inputSpecification": "A primeira linha contém um inteiro N, o número de registros. Cada uma das N linhas seguintes contém o nome de um jogador e um inteiro P, os pontos daquele registro, separados por um espaço.",
+  "outputSpecification": "Uma linha com o nome do campeão e a sua pontuação total, separados por um espaço.",
+  "constraintsDescription": "1 ≤ N ≤ 50000; −1000 ≤ P ≤ 1000; cada nome tem de 1 a 10 letras minúsculas (a–z).",
+  "tests": [
+    {"name": "01", "visibility": "PUBLIC", "small": true},
+    {"name": "02", "visibility": "PUBLIC", "small": true},
+    {"name": "03", "visibility": "PRIVATE", "small": true},
+    {"name": "04", "visibility": "PRIVATE", "small": true},
+    {"name": "05", "visibility": "PRIVATE", "small": true},
+    {"name": "06", "visibility": "PRIVATE", "small": true},
+    {"name": "07", "visibility": "PRIVATE", "small": true},
+    {"name": "08", "visibility": "PRIVATE", "small": true, "generator": "8 40 6 random"},
+    {"name": "09", "visibility": "PRIVATE", "small": true, "generator": "9 300 2 random"},
+    {"name": "10", "visibility": "PRIVATE", "small": true, "generator": "10 500 25 tie"},
+    {"name": "11", "visibility": "PRIVATE", "small": false, "generator": "11 50000 20000 random"},
+    {"name": "12", "visibility": "PRIVATE", "small": false, "generator": "12 50000 3 random"},
+    {"name": "13", "visibility": "PRIVATE", "small": false, "generator": "13 50000 1000 tie"}
+  ]
+}
