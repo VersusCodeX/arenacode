@@ -1,6 +1,7 @@
 package com.arenacode.arenacode.match.adapter.in.web;
 
 import com.arenacode.arenacode.match.application.MatchLifecycleService;
+import com.arenacode.arenacode.match.application.MatchProblemService;
 import com.arenacode.arenacode.match.application.MatchResultService;
 import com.arenacode.arenacode.match.application.MatchRoomService;
 import com.arenacode.arenacode.match.application.MatchSnapshotService;
@@ -34,6 +35,7 @@ public class MatchController {
   private final MatchLifecycleService lifecycleService;
   private final MatchSnapshotService snapshotService;
   private final MatchResultService resultService;
+  private final MatchProblemService problemService;
   private final Clock clock;
 
   public MatchController(
@@ -41,11 +43,13 @@ public class MatchController {
       MatchLifecycleService lifecycleService,
       MatchSnapshotService snapshotService,
       MatchResultService resultService,
+      MatchProblemService problemService,
       Clock clock) {
     this.matchRoomService = matchRoomService;
     this.lifecycleService = lifecycleService;
     this.snapshotService = snapshotService;
     this.resultService = resultService;
+    this.problemService = problemService;
     this.clock = clock;
   }
 
@@ -73,6 +77,13 @@ public class MatchController {
   @GetMapping("/{matchId}/result")
   public MatchResultResponse result(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID matchId) {
     return MatchResultResponse.from(resultService.result(matchId, userId(jwt)));
+  }
+
+  /** Enunciado do problema, a partir do início da partida; antes disso, {@code 409}. */
+  @GetMapping("/{matchId}/problem")
+  public MatchProblemResponse problem(
+      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID matchId) {
+    return MatchProblemResponse.from(problemService.problem(matchId, userId(jwt)));
   }
 
   @PostMapping("/{matchId}/join")

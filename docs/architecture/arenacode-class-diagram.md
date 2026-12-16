@@ -1507,7 +1507,7 @@ classDiagram
     AdminController ..> AuditService
 ```
 
-> **Fase 1 (#25):** a gestão de problemas do `ProblemController` (`create`, `update`, `publish`) fica em `AdminProblemController`, em `/api/v1/admin/problems`, com `ProblemAdminService` e a regra de papel (`ADMIN`, `MODERATOR`) na configuração de segurança. Acrescenta arquivar e gerir casos de teste. `list` e `getBySlug` para jogadores não existem: com poucos problemas, um catálogo público deixaria estudá-los antes da partida; o jogador recebe o enunciado pela partida (#59).
+> **Fase 1 (#25):** a gestão de problemas do `ProblemController` (`create`, `update`, `publish`) fica em `AdminProblemController`, em `/api/v1/admin/problems`, com `ProblemAdminService` e a regra de papel (`ADMIN`, `MODERATOR`) na configuração de segurança. Acrescenta arquivar e gerir casos de teste. `list` e `getBySlug` para jogadores não existem: com poucos problemas, um catálogo público deixaria estudá-los antes da partida; o jogador recebe o enunciado pela partida, em `GET /api/v1/matches/{id}/problem` (#59: `MatchProblemService`, com o port `ProblemStatementSource` sobre `ProblemStatementQuery`), só com exemplos públicos e sem tags.
 
 ## Convenções da API
 

@@ -316,6 +316,13 @@ class MatchSubmissionsIntegrationTest {
     assertThat(second.get("testsPassed").asInt()).isEqualTo(TESTS);
     assertThat(second.get("timeMillis").asLong()).isEqualTo(300_000);
     assertThat(result.toString()).doesNotContain("class Main", "sourceCode", "compilerOutput");
+
+    // O enunciado continua disponível depois do fim, para a tela de resultado (#59).
+    mockMvc
+        .perform(
+            get("/api/v1/matches/{id}/problem", matchId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + alice))
+        .andExpect(status().isOk());
   }
 
   @Test
