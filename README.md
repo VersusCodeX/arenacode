@@ -97,3 +97,4 @@ Veja [CI/CD](docs/operations/ci.md).
 
 - [Banco de dados local com PostgreSQL](docs/operations/local-database.md)
 - [Banco de problemas](problems/README.md)
+- [Deploy da Fase 1](docs/operations/deploy.md)

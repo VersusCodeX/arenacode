@@ -1,0 +1,7 @@
+# Proxy reverso de producao (ADR 0007, #43). O Caddy emite e renova sozinho o certificado HTTPS
+# (Let's Encrypt) do dominio em ARENACODE_DOMAIN, redireciona HTTP para HTTPS e repassa o upgrade
+# do WebSocket, que chega ao cliente como WSS.
+{$ARENACODE_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:8080
+}
