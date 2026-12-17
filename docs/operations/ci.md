@@ -27,7 +27,7 @@ Badge de status no topo do [README.md](../../README.md).
 
 Esses passos rodam no job `build`. Se ele passar, o job `docker` executa:
 
-6. **Build da imagem** — builda o `Dockerfile` multi-stage com Buildx (sem publicar), usando cache do GitHub Actions.
+6. **Build da imagem** — builda o `Dockerfile` multi-stage com Buildx (sem publicar), usando cache do GitHub Actions. O argumento `SECURITY_REFRESH` recebe a data do dia, para o `apk upgrade` rodar de novo pelo menos uma vez por dia em vez de vir do cache (#69).
 7. **SBOM** — gera o inventario de componentes da imagem em formato CycloneDX com Trivy.
 8. **Scan de vulnerabilidades** — Trivy varre a imagem (pacotes do Alpine e dependencias Java) e **falha o build** se houver vulnerabilidade `CRITICAL` ou `HIGH` com correcao disponivel (`ignore-unfixed`).
 
@@ -37,7 +37,7 @@ Actions de terceiros (`docker/*`, `aquasecurity/trivy-action`) sao fixadas pelo 
 
 1. Leia a tabela no log do passo "Scan image for vulnerabilities (Trivy)": pacote, versao instalada e versao corrigida.
 2. Dependencias Java: em geral a correcao vem de atualizar a versao do Spring Boot (patch), que gerencia Tomcat, Jackson etc.
-3. Pacotes do Alpine: a imagem ja roda `apk upgrade` no stage de runtime; um novo build costuma resolver quando o Alpine publica a correcao.
+3. Pacotes do Alpine: a imagem ja roda `apk upgrade` no stage de runtime, e o `SECURITY_REFRESH` faz essa etapa rodar de novo a cada dia. Se o Alpine publicou a correcao hoje, rode o job de novo no dia seguinte ou num build local com `--build-arg SECURITY_REFRESH=<valor novo>`.
 4. Nao ignore vulnerabilidades (`.trivyignore`) sem registrar a justificativa e ter aprovacao no PR.
 
 ### Por que nao rodar `./gradlew check`?
