@@ -117,6 +117,12 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+      # Data do dia para o SECURITY_REFRESH do Dockerfile: o apk upgrade roda de novo pelo menos
+      # uma vez por dia em vez de vir do cache do Buildx (#69).
+      - name: Security refresh date
+        id: refresh
+        run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
       - name: Build Docker image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -124,6 +130,8 @@ jobs:
           push: false
           load: true
           tags: arenacode:ci
+          build-args: |
+            SECURITY_REFRESH=${{ steps.refresh.outputs.date }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

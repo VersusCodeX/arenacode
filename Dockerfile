@@ -32,7 +32,12 @@ WORKDIR /app
 
 # Atualiza pacotes do Alpine (a imagem base pode trazer versoes com CVEs ja corrigidos)
 # e cria usuario nao-root dedicado.
-RUN apk upgrade --no-cache \
+# SECURITY_REFRESH: um valor novo (a CI e o deploy passam a data do dia) faz esta etapa rodar de
+# novo em vez de vir do cache, que congelaria as correcoes do Alpine (#69). O build do Gradle,
+# no estagio anterior, continua no cache.
+ARG SECURITY_REFRESH=
+RUN echo "security refresh: ${SECURITY_REFRESH:-none}" \
+    && apk upgrade --no-cache \
     && addgroup -S arenacode && adduser -S -G arenacode -H -s /sbin/nologin arenacode
 
 COPY --from=builder --chown=arenacode:arenacode /workspace/extracted/dependencies/ ./
