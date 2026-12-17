@@ -129,6 +129,8 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T postgres 
 cd ~/arenacode && git pull && scripts/deploy.sh
 ```
 
+Num dia novo, o `deploy.sh` também reinstala as correções de segurança do Alpine nas imagens (`SECURITY_REFRESH`, #69). Para pegar só essas correções, sem código novo, basta rodar o `scripts/deploy.sh`.
+
 As migrations Flyway rodam quando a API sobe. Faça um backup antes de atualizar quando a versão nova trouxer migrations.
 
 ## Operação
