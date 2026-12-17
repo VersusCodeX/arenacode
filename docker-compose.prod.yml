@@ -36,7 +36,11 @@ services:
       - arenacode
 
   app:
-    build: .
+    build:
+      context: .
+      # Data do dia (scripts/deploy.sh): o apk upgrade da imagem roda de novo a cada dia (#69).
+      args:
+        SECURITY_REFRESH: ${SECURITY_REFRESH:-}
     image: arenacode:prod
     restart: unless-stopped
     depends_on:
@@ -67,6 +71,8 @@ services:
     build:
       context: .
       target: worker
+      args:
+        SECURITY_REFRESH: ${SECURITY_REFRESH:-}
     image: arenacode-worker:prod
     restart: unless-stopped
     depends_on:

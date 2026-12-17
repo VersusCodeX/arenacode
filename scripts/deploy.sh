@@ -40,6 +40,11 @@ echo "Construindo a imagem do sandbox ($SANDBOX_IMAGE)..."
 docker build -q -t "$SANDBOX_IMAGE" sandbox/java21 >/dev/null \
   || fail "Nao foi possivel construir a imagem do sandbox."
 
+# Data do dia no SECURITY_REFRESH do Dockerfile: o apk upgrade roda de novo em vez de vir do
+# cache, e as correcoes de seguranca do Alpine entram a cada deploy em dia novo (#69).
+SECURITY_REFRESH=$(date -u +%Y-%m-%d)
+export SECURITY_REFRESH
+
 echo "Construindo e subindo a producao (aguardando ate ${WAIT_TIMEOUT}s pelos health checks)..."
 if ! compose up -d --build --wait --wait-timeout "$WAIT_TIMEOUT"; then
   compose ps >&2
