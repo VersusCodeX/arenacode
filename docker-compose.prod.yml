@@ -1,0 +1,130 @@
+# Producao da Fase 1 (ADR 0007, #43): API, worker, PostgreSQL e Redis numa VM com Docker, atras do
+# Caddy, que emite e renova o certificado HTTPS e repassa o WebSocket (WSS).
+#
+#   cp .env.prod.example .env.prod   # preencha; nunca commite
+#   scripts/deploy.sh
+#
+# Diferencas para o docker-compose.yml (desenvolvimento):
+# - so o Caddy publica portas (80 e 443); banco e Redis ficam apenas na rede interna;
+# - nenhum segredo tem valor padrao: sem o .env.prod completo, o compose recusa subir;
+# - perfil Spring prod; RabbitMQ fica de fora porque a aplicacao ainda nao o usa (Fase 2);
+# - limite de memoria na API e no worker, para as duas JVMs nao disputarem a RAM da VM.
+#
+# Passo a passo, backup e atualizacao: docs/operations/deploy.md.
+
+# Nome proprio: nao compartilha containers nem volumes com o ambiente de desenvolvimento, cujo
+# projeto se chama arenacode (nome da pasta), se os dois rodarem na mesma maquina.
+name: arenacode-prod
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      ARENACODE_DOMAIN: ${ARENACODE_DOMAIN:?defina ARENACODE_DOMAIN no .env.prod}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - arenacode
+
+  app:
+    build: .
+    image: arenacode:prod
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DATABASE_URL: jdbc:postgresql://postgres:5432/arenacode
+      DATABASE_USERNAME: arenacode
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env.prod}
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env.prod}
+      APP_ADMIN_EMAILS: ${APP_ADMIN_EMAILS:-}
+      # Origem do frontend, aceita no handshake do WebSocket (RF08, #37).
+      APP_REALTIME_ALLOWED_ORIGINS: ${FRONTEND_ORIGIN:?defina FRONTEND_ORIGIN no .env.prod}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      # Atras do Caddy: usa X-Forwarded-Proto/For para saber que a requisicao veio por HTTPS.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+    mem_limit: 1g
+    networks:
+      - arenacode
+
+  # Usa o Docker do host pelo socket, o que equivale a acesso de root a VM; aceito na Fase 1
+  # (ADR 0005, docs/operations/sandbox.md). A imagem do sandbox e construida pelo deploy.sh.
+  worker:
+    build:
+      context: .
+      target: worker
+    image: arenacode-worker:prod
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod,worker
+      DATABASE_URL: jdbc:postgresql://postgres:5432/arenacode
+      DATABASE_USERNAME: arenacode
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env.prod}
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env.prod}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "${DOCKER_GID:?defina DOCKER_GID no .env.prod (stat -c %g /var/run/docker.sock)}"
+    mem_limit: 768m
+    networks:
+      - arenacode
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: arenacode
+      POSTGRES_USER: arenacode
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env.prod}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U arenacode -d arenacode"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - arenacode
+
+  # Canal de aviso do worker para a API (ADR 0006); nada aqui precisa sobreviver a um reinicio.
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - arenacode
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  arenacode:
+    driver: bridge

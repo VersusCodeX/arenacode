@@ -23,6 +23,8 @@ bin/
 .env
 .env.local
 .env.*.local
+# Producao: segredos so existem na VM (docs/operations/deploy.md)
+.env.prod
 
 # Logs
 logs/
