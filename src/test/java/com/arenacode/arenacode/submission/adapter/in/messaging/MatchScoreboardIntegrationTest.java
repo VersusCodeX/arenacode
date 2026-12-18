@@ -175,6 +175,8 @@ class MatchScoreboardIntegrationTest {
     JsonNode result = result(match.secondToken(), match.matchId());
     assertThat(result.get("winnerUserId").asText()).isEqualTo(alice);
     assertThat(result.get("draw").asBoolean()).isFalse();
+    assertThat(result.at("/players/0/displayName").asText()).isEqualTo("Alice");
+    assertThat(result.at("/players/1/displayName").asText()).isEqualTo("Bob");
     assertThat(result.at("/players/0/result").asText()).isEqualTo("WIN");
     assertThat(result.at("/players/0/testsPassed").asInt()).isEqualTo(2);
     assertThat(result.at("/players/0/submissions/0/status").asText()).isEqualTo("ACCEPTED");

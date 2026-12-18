@@ -40,14 +40,22 @@ public record MatchResponse(
     players = List.copyOf(players);
   }
 
-  static MatchResponse from(Match match, Instant serverTime) {
-    return from(match, serverTime, Map.of());
+  /**
+   * @param names nome de exibição de cada jogador; quem não estiver no mapa fica sem nome
+   */
+  static MatchResponse from(Match match, Instant serverTime, Map<UUID, String> names) {
+    return from(match, serverTime, Map.of(), names);
   }
 
   /**
    * @param progress placar agregado de cada jogador; vazio antes do início
+   * @param names nome de exibição de cada jogador; quem não estiver no mapa fica sem nome
    */
-  static MatchResponse from(Match match, Instant serverTime, Map<UUID, PlayerProgress> progress) {
+  static MatchResponse from(
+      Match match,
+      Instant serverTime,
+      Map<UUID, PlayerProgress> progress,
+      Map<UUID, String> names) {
     // O problema só aparece depois do início, para nenhum jogador lê-lo antes de o tempo correr.
     boolean problemRevealed = match.getStartedAt() != null;
     return new MatchResponse(
@@ -67,6 +75,7 @@ public record MatchResponse(
                 player ->
                     PlayerResponse.from(
                         player,
+                        names.get(player.getUserId()),
                         problemRevealed
                             ? progress.getOrDefault(player.getUserId(), notStarted(player))
                             : null))
@@ -81,6 +90,7 @@ public record MatchResponse(
    * Jogador da sala, com o placar agregado (RF12.3): nada de código-fonte nem dados de casos de
    * teste. Os campos do placar são nulos antes do início.
    *
+   * @param displayName nome de exibição do jogador (issue #78); nulo se o usuário não existe mais
    * @param testsPassed melhor número de testes aprovados numa submissão
    * @param testsTotal total de testes do problema; nulo até a primeira avaliação
    * @param bestPassedAt envio da primeira submissão que atingiu {@code testsPassed}; nulo enquanto
@@ -90,6 +100,7 @@ public record MatchResponse(
    */
   public record PlayerResponse(
       UUID userId,
+      String displayName,
       PlayerSide side,
       boolean ready,
       MatchPlayerResult result,
@@ -99,9 +110,10 @@ public record MatchResponse(
       String lastVerdict,
       Boolean evaluating) {
 
-    static PlayerResponse from(MatchPlayer player, PlayerProgress progress) {
+    static PlayerResponse from(MatchPlayer player, String displayName, PlayerProgress progress) {
       return new PlayerResponse(
           player.getUserId(),
+          displayName,
           player.getSide(),
           player.isReady(),
           player.getResult(),
