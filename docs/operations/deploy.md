@@ -100,8 +100,10 @@ ADMIN_EMAIL=voce@exemplo.com ADMIN_PASSWORD='<senha-forte>' \
 ## 5. Frontend na Vercel
 
 1. Na Vercel, **Add New → Project** e importe `VersusCodeX/FrontEndArenacode`. O framework é detectado como Next.js.
-2. Em **Environment Variables**, defina `BACKEND_URL=https://<ARENACODE_DOMAIN>`.
-3. **Deploy**. Anote a URL de produção (ex.: `https://arenacode.vercel.app`).
+2. Em **Environment Variables**, defina:
+   - `BACKEND_URL=https://<ARENACODE_DOMAIN>`: para onde o Next.js repassa `/api/*`;
+   - `NEXT_PUBLIC_WS_URL=wss://<ARENACODE_DOMAIN>/ws`: o WebSocket da partida, que o navegador acessa direto, porque o proxy `/api/*` não repassa WebSocket.
+3. **Deploy**. Anote a URL de produção (ex.: `https://arenacode.vercel.app`). As duas variáveis são lidas no build: se mudar alguma depois, faça um novo deploy.
 4. Na VM, coloque essa URL em `FRONTEND_ORIGIN` no `.env.prod` e rode `scripts/deploy.sh`, para o WebSocket aceitar a origem do frontend.
 
 O plano Hobby da Vercel é restrito a uso não comercial.
@@ -149,7 +151,7 @@ docker stats --no-stream   # memória e CPU de cada container
 |---|---|
 | O Caddy não obtém o certificado (erro de ACME no `prod logs caddy`) | O DNS ainda não aponta para o IP da VM, ou as portas 80/443 estão fechadas na Security List da Oracle ou no iptables da VM |
 | Toda submissão termina em `SYSTEM_ERROR` | O worker não alcança o Docker: confira o `DOCKER_GID` (o `deploy.sh` recusa subir com o valor errado) e `prod logs worker` |
-| O WebSocket recusa a conexão do frontend | A URL da Vercel não está em `FRONTEND_ORIGIN` |
+| A sala mostra "reconectando…" e não fica "ao vivo" | `NEXT_PUBLIC_WS_URL` ausente ou errado na Vercel (sem novo deploy depois de mudar), ou a URL da Vercel fora do `FRONTEND_ORIGIN` (o handshake responde `403`) |
 | A API reinicia sozinha | Falta de memória: veja `docker stats` e o swap (`free -h`) |
 | A Oracle desligou ou recuperou a VM | Instâncias gratuitas ociosas podem ser recuperadas; migrar a conta para Pay As You Go evita isso (ADR 0007) |
 
