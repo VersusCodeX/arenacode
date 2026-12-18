@@ -121,6 +121,7 @@ class MatchRoomIntegrationTest {
         .andExpect(jsonPath("$.match.problemId").isEmpty())
         .andExpect(jsonPath("$.match.players.length()").value(1))
         .andExpect(jsonPath("$.match.players[0].side").value("PLAYER_ONE"))
+        .andExpect(jsonPath("$.match.players[0].displayName").value("Alice"))
         .andExpect(jsonPath("$.invitation").isEmpty());
   }
 
@@ -133,6 +134,8 @@ class MatchRoomIntegrationTest {
         .andExpect(jsonPath("$.status").value("READY"))
         .andExpect(jsonPath("$.players[1].side").value("PLAYER_TWO"))
         .andExpect(jsonPath("$.players[1].ready").value(false))
+        .andExpect(jsonPath("$.players[0].displayName").value("Alice"))
+        .andExpect(jsonPath("$.players[1].displayName").value("Bob"))
         .andExpect(jsonPath("$.problemId").isEmpty());
   }
 

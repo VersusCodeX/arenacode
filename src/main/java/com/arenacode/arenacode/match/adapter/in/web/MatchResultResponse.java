@@ -10,6 +10,7 @@ import com.arenacode.arenacode.match.domain.PlayerSide;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -31,7 +32,10 @@ public record MatchResultResponse(
     players = List.copyOf(players);
   }
 
-  static MatchResultResponse from(MatchResult result) {
+  /**
+   * @param names nome de exibição de cada jogador; quem não estiver no mapa fica sem nome
+   */
+  static MatchResultResponse from(MatchResult result, Map<UUID, String> names) {
     Match match = result.match();
     UUID winner =
         match.getPlayers().stream()
@@ -50,13 +54,17 @@ public record MatchResultResponse(
             .map(
                 player ->
                     PlayerResultResponse.from(
-                        player, result.progress().get(player.getUserId()), match.getStartedAt()))
+                        player,
+                        names.get(player.getUserId()),
+                        result.progress().get(player.getUserId()),
+                        match.getStartedAt()))
             .toList());
   }
 
   /**
    * Desempenho de um jogador.
    *
+   * @param displayName nome de exibição do jogador (issue #78); nulo se o usuário não existe mais
    * @param testsPassed maior número de testes aprovados numa submissão
    * @param testsTotal total de testes do problema; nulo se o jogador não teve submissão avaliada
    * @param timeMillis do início da partida ao envio da submissão que atingiu {@code testsPassed};
@@ -64,6 +72,7 @@ public record MatchResultResponse(
    */
   public record PlayerResultResponse(
       UUID userId,
+      String displayName,
       PlayerSide side,
       MatchPlayerResult result,
       int testsPassed,
@@ -76,9 +85,10 @@ public record MatchResultResponse(
     }
 
     static PlayerResultResponse from(
-        MatchPlayer player, PlayerProgress progress, Instant startedAt) {
+        MatchPlayer player, String displayName, PlayerProgress progress, Instant startedAt) {
       return new PlayerResultResponse(
           player.getUserId(),
+          displayName,
           player.getSide(),
           player.getResult(),
           progress.testsPassed(),

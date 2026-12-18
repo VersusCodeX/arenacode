@@ -5,11 +5,14 @@ import com.arenacode.arenacode.match.application.MatchProblemService;
 import com.arenacode.arenacode.match.application.MatchResultService;
 import com.arenacode.arenacode.match.application.MatchRoomService;
 import com.arenacode.arenacode.match.application.MatchSnapshotService;
+import com.arenacode.arenacode.match.application.PlayerNames;
 import com.arenacode.arenacode.match.domain.Match;
+import com.arenacode.arenacode.match.domain.MatchPlayer;
 import com.arenacode.arenacode.match.domain.MatchVisibility;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.time.Clock;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -36,6 +39,7 @@ public class MatchController {
   private final MatchSnapshotService snapshotService;
   private final MatchResultService resultService;
   private final MatchProblemService problemService;
+  private final PlayerNames playerNames;
   private final Clock clock;
 
   public MatchController(
@@ -44,12 +48,14 @@ public class MatchController {
       MatchSnapshotService snapshotService,
       MatchResultService resultService,
       MatchProblemService problemService,
+      PlayerNames playerNames,
       Clock clock) {
     this.matchRoomService = matchRoomService;
     this.lifecycleService = lifecycleService;
     this.snapshotService = snapshotService;
     this.resultService = resultService;
     this.problemService = problemService;
+    this.playerNames = playerNames;
     this.clock = clock;
   }
 
@@ -70,13 +76,15 @@ public class MatchController {
   @GetMapping("/{matchId}")
   public MatchResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID matchId) {
     MatchSnapshotService.MatchSnapshot snapshot = snapshotService.snapshot(matchId, userId(jwt));
-    return MatchResponse.from(snapshot.match(), clock.instant(), snapshot.progress());
+    return MatchResponse.from(
+        snapshot.match(), clock.instant(), snapshot.progress(), names(snapshot.match()));
   }
 
   /** Resultado final da partida encerrada ({@code FINISHED}); antes disso, {@code 409}. */
   @GetMapping("/{matchId}/result")
   public MatchResultResponse result(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID matchId) {
-    return MatchResultResponse.from(resultService.result(matchId, userId(jwt)));
+    MatchResultService.MatchResult result = resultService.result(matchId, userId(jwt));
+    return MatchResultResponse.from(result, names(result.match()));
   }
 
   /** Enunciado do problema, a partir do início da partida; antes disso, {@code 409}. */
@@ -109,7 +117,13 @@ public class MatchController {
   }
 
   private MatchResponse response(Match match) {
-    return MatchResponse.from(match, clock.instant());
+    return MatchResponse.from(match, clock.instant(), names(match));
+  }
+
+  /** Nome de exibição dos jogadores da sala (issue #78), numa única consulta. */
+  private Map<UUID, String> names(Match match) {
+    return playerNames.displayNames(
+        match.getPlayers().stream().map(MatchPlayer::getUserId).toList());
   }
 
   private static UUID userId(Jwt jwt) {

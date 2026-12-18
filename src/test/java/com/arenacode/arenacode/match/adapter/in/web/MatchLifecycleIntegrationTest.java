@@ -171,6 +171,8 @@ class MatchLifecycleIntegrationTest {
         .andExpect(jsonPath("$.status").value("READY"))
         .andExpect(jsonPath("$.players[0].ready").value(true))
         .andExpect(jsonPath("$.players[1].ready").value(false))
+        .andExpect(jsonPath("$.players[0].displayName").value("Alice"))
+        .andExpect(jsonPath("$.players[1].displayName").value("Bob"))
         .andExpect(jsonPath("$.problemId").isEmpty())
         .andExpect(jsonPath("$.endsAt").isEmpty());
 
@@ -184,7 +186,10 @@ class MatchLifecycleIntegrationTest {
     assertThat(serverTime).isAfterOrEqualTo(startedAt).isBefore(endsAt);
     String problemId = started.get("problemId").asText();
     assertThat(problemId).isNotBlank().isNotEqualTo("null");
-    assertThat(room(alice, matchId).get("problemId").asText()).isEqualTo(problemId);
+    JsonNode snapshot = room(alice, matchId);
+    assertThat(snapshot.get("problemId").asText()).isEqualTo(problemId);
+    assertThat(snapshot.at("/players/0/displayName").asText()).isEqualTo("Alice");
+    assertThat(snapshot.at("/players/1/displayName").asText()).isEqualTo("Bob");
   }
 
   @Test
